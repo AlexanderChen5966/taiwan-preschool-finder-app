@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>幼兒園查詢 — 搜尋</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden;background:#FAF7F0;font-family:-apple-system,'Noto Sans TC',system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:#2D2419}
+.app{display:flex;flex-direction:column;height:844px;position:relative}
+.status-bar{height:54px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 22px 10px;background:#fff;flex-shrink:0}
+.s-time{font-size:15px;font-weight:600}
+.s-icons{display:flex;gap:6px;align-items:center}
+/* Search header */
+.search-header{background:#fff;padding:0 16px 12px;border-bottom:1px solid #EDE8E1;flex-shrink:0}
+.search-row{display:flex;align-items:center;gap:10px}
+.back-btn{background:none;border:none;padding:6px;cursor:pointer;color:#2D2419;-webkit-tap-highlight-color:transparent;flex-shrink:0}
+.search-input-wrap{flex:1;display:flex;align-items:center;gap:8px;background:#F5F2EE;border-radius:12px;padding:10px 12px}
+.search-input{flex:1;border:none;background:none;font-size:15px;color:#2D2419;outline:none;font-family:inherit}
+.search-input::placeholder{color:#B8B0A8}
+.clear-btn{background:none;border:none;padding:2px;cursor:pointer;color:#B8B0A8;line-height:1;-webkit-tap-highlight-color:transparent}
+.filter-btn{flex-shrink:0;display:flex;align-items:center;gap:5px;background:#fff;border:1.5px solid #EDE8E1;border-radius:10px;padding:8px 11px;font-size:13px;font-weight:500;color:#2D2419;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:all .15s;white-space:nowrap}
+.filter-btn.has-filter{background:#FEF2EC;border-color:#E8714A;color:#E8714A}
+.filter-btn .filter-count{background:#E8714A;color:#fff;border-radius:50%;width:16px;height:16px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
+/* Filter chips */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none;flex-shrink:0}
+.chips::-webkit-scrollbar{display:none}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #EDE8E1;border-radius:100px;padding:6px 14px;font-size:13px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:all .15s;flex-shrink:0}
+.chip.active{background:#FEF2EC;border-color:#E8714A;color:#E8714A;font-weight:500}
+/* Results */
+.results-bar{padding:8px 20px 4px;font-size:13px;color:#7A6E66;flex-shrink:0}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px}
+/* Preschool card */
+.psc{background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 5px rgba(45,36,25,.07);cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+.psc:active{opacity:.85}
+.psc-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.psc-name{font-size:15px;font-weight:600;flex:1;padding-right:8px;line-height:1.4}
+.badge-wrap{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.penalty-badge{background:#D94040;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.psc-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+.type-tag{display:inline-flex;align-items:center;border-radius:100px;font-size:12px;padding:2px 9px;font-weight:500}
+.tag-pub{background:#EBF8EF;color:#2E9A5A}
+.tag-np{background:#EBF1FC;color:#3570C4}
+.tag-qp{background:#FEF2E6;color:#C47020}
+.tag-pri{background:#F3EDFB;color:#7C57C4}
+.psc-addr{font-size:13px;color:#7A6E66;display:flex;align-items:center;gap:4px}
+.psc-foot{display:flex;align-items:center;gap:16px;margin-top:5px}
+.psc-info{font-size:13px;color:#7A6E66;display:flex;align-items:center;gap:4px}
+/* Bottom nav */
+.bnav{height:83px;background:#fff;border-top:1px solid #EDE8E1;display:flex;align-items:flex-start;padding-top:10px;flex-shrink:0}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ni svg{color:#B8B0A8}
+.ni svg.on{color:#E8714A}
+.ni span{font-size:10px;color:#B8B0A8}
+.ni span.on{color:#E8714A;font-weight:500}
+
+/* ============ BOTTOM SHEET ============ */
+.bs-overlay{
+  position:absolute;inset:0;background:rgba(45,36,25,.45);z-index:100;
+  opacity:0;pointer-events:none;transition:opacity .28s ease;
+}
+.bs-overlay.open{opacity:1;pointer-events:all}
+.bs{
+  position:absolute;bottom:0;left:0;right:0;
+  background:#fff;border-radius:20px 20px 0 0;
+  max-height:90%;overflow:hidden;
+  display:flex;flex-direction:column;
+  z-index:101;
+  transform:translateY(100%);
+  transition:transform .3s cubic-bezier(.2,.8,.3,1);
+}
+.bs.open{transform:translateY(0)}
+/* handle */
+.bs-handle{height:32px;display:flex;justify-content:center;align-items:center;flex-shrink:0;cursor:pointer}
+.bs-handle::after{content:'';width:36px;height:4px;background:#E0DAD4;border-radius:2px}
+/* header */
+.bs-header{display:flex;align-items:center;justify-content:space-between;padding:0 20px 14px;flex-shrink:0;border-bottom:1px solid #F0EBE5}
+.bs-title{font-size:16px;font-weight:700;color:#2D2419}
+.bs-close{background:none;border:none;color:#7A6E66;cursor:pointer;padding:4px;-webkit-tap-highlight-color:transparent;border-radius:50%;display:flex;align-items:center;justify-content:center}
+/* body */
+.bs-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 8px}
+.bs-section{padding:18px 20px 0}
+.bs-section-label{font-size:12px;font-weight:600;color:#7A6E66;letter-spacing:.07em;text-transform:uppercase;margin-bottom:10px}
+/* city grid */
+.city-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:4px}
+.city-pill{background:#F5F2EE;border:1.5px solid transparent;border-radius:8px;padding:8px 4px;font-size:13px;font-weight:500;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent;color:#2D2419;transition:all .15s;line-height:1.2}
+.city-pill:active{opacity:.75}
+.city-pill.sel{background:#FEF2EC;border-color:#E8714A;color:#E8714A}
+/* district row */
+.district-wrap{overflow:hidden;max-height:0;transition:max-height .3s ease,opacity .2s ease;opacity:0}
+.district-wrap.show{max-height:200px;opacity:1}
+.district-scroll{display:flex;gap:7px;flex-wrap:wrap;padding:10px 0 4px}
+.dist-chip{background:#F5F2EE;border:1.5px solid transparent;border-radius:100px;padding:5px 12px;font-size:12px;font-weight:500;cursor:pointer;-webkit-tap-highlight-color:transparent;color:#2D2419;transition:all .15s;white-space:nowrap}
+.dist-chip.sel{background:#FEF2EC;border-color:#E8714A;color:#E8714A}
+/* type chips */
+.type-chips{display:flex;gap:8px;flex-wrap:wrap}
+.t-chip{display:inline-flex;align-items:center;gap:5px;border:1.5px solid #EDE8E1;border-radius:100px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;-webkit-tap-highlight-color:transparent;color:#2D2419;background:#fff;transition:all .15s}
+.t-chip .color-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.t-chip.sel{border-color:var(--c);background:var(--bg);color:var(--c)}
+/* penalty toggle row */
+.toggle-row{display:flex;align-items:center;justify-content:space-between;background:#F5F2EE;border-radius:12px;padding:13px 16px;margin-top:2px}
+.toggle-label{font-size:14px;font-weight:500;color:#2D2419;display:flex;align-items:center;gap:8px}
+.toggle-sub{font-size:12px;color:#7A6E66;font-weight:400;display:block;margin-top:1px}
+.ios-toggle{width:44px;height:26px;background:#E0DAD4;border-radius:13px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.ios-toggle.on{background:#E8714A}
+.ios-toggle::after{content:'';position:absolute;top:2px;left:2px;width:22px;height:22px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .2s}
+.ios-toggle.on::after{transform:translateX(18px)}
+/* divider */
+.bs-divider{height:1px;background:#F0EBE5;margin:18px 20px 0}
+/* footer */
+.bs-footer{padding:14px 20px 20px;display:flex;gap:10px;border-top:1px solid #F0EBE5;flex-shrink:0;background:#fff}
+.btn-clear{flex:1;background:#F5F2EE;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:600;color:#7A6E66;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
+.btn-clear:active{background:#EDE8E1}
+.btn-apply{flex:2;background:#E8714A;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-apply:active{background:#D4643E}
+.apply-count{background:rgba(255,255,255,.3);border-radius:100px;padding:1px 8px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="status-bar">
+    <span class="s-time">9:41</span>
+    <div class="s-icons">
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="#2D2419"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="#2D2419"><circle cx="8" cy="10.5" r="1.5"/><path d="M4.9 7.2C5.9 6.4 6.9 6 8 6s2.1.4 3.1 1.2l1.4-1.5C11.1 4.6 9.6 4 8 4S4.9 4.6 3.5 5.7z"/><path d="M2 4.3C3.8 2.8 5.8 2 8 2s4.2.8 6 2.3l1.4-1.5C13.3 1 10.8 0 8 0 5.2 0 2.7 1 .6 2.8z"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="#2D2419"><rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="#2D2419" fill="none" stroke-width="1"/><rect x="22" y="3.5" width="2.5" height="5" rx="1.5"/><rect x="2" y="2" width="16" height="8" rx="2"/></svg>
+    </div>
+  </div>
+
+  <div class="search-header">
+    <div class="search-row">
+      <button class="back-btn" onclick="window.location.href='02-home.html'">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="search-input-wrap">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#B8B0A8" stroke-width="2" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.5"/><line x1="10" y1="10" x2="14" y2="14"/></svg>
+        <input class="search-input" type="text" placeholder="搜尋園所名稱或地址" value="新北市" id="search-inp">
+        <button class="clear-btn" onclick="document.getElementById('search-inp').value=''">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M5.5 5.5 L10.5 10.5 M10.5 5.5 L5.5 10.5"/></svg>
+        </button>
+      </div>
+      <button class="filter-btn" id="filter-btn" onclick="openSheet()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1 2.5h12M3 7h8M5 11.5h4"/></svg>
+        篩選
+      </button>
+    </div>
+  </div>
+
+  <div class="chips">
+    <div class="chip" id="chip-all" onclick="chipAll()">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 3.5h9M3.5 6.5h6M5 9.5h3"/></svg>
+      全部類型
+    </div>
+    <div class="chip active" id="chip-city">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.5 1C4.3 1 2.5 2.8 2.5 5C2.5 8 6.5 12 6.5 12C6.5 12 10.5 8 10.5 5C10.5 2.8 8.7 1 6.5 1Z"/></svg>
+      <span id="chip-city-text">新北市</span>
+    </div>
+    <div class="chip" id="chip-penalty" onclick="chipPenalty()">有裁罰紀錄</div>
+    <div class="chip" id="chip-pub" onclick="chipType('pub',this)">公立</div>
+    <div class="chip" id="chip-np"  onclick="chipType('np',this)">非營利</div>
+    <div class="chip" id="chip-qp"  onclick="chipType('qp',this)">準公共</div>
+    <div class="chip" id="chip-pri" onclick="chipType('pri',this)">私立</div>
+  </div>
+
+  <div class="results-bar" id="results-bar">共 847 間園所</div>
+
+  <div class="scroll">
+    <div style="height:8px"></div>
+    <div class="psc" onclick="window.location.href='04-detail.html'">
+      <div class="psc-top"><span class="psc-name">新北市立板橋幼兒園</span><div class="badge-wrap"><div class="penalty-badge">2</div></div></div>
+      <div class="psc-meta"><span class="type-tag tag-pub">公立</span><span class="psc-addr"><svg width="10" height="11" viewBox="0 0 10 11" fill="#7A6E66"><path d="M5 1C3.3 1 2 2.4 2 4.1C2 6.6 5 10 5 10C5 10 8 6.6 8 4.1C8 2.4 6.7 1 5 1Z"/></svg>新北市板橋區中山路一段 288 號</span></div>
+      <div class="psc-foot"><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h8v8H2z"/><path d="M4 2V1M8 2V1M2 5h8"/></svg>(02) 2968-1234</span><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4.5"/><path d="M6 3.5V6l1.5 1.5"/></svg>核定 180 人</span></div>
+    </div>
+    <div class="psc" onclick="window.location.href='04-detail.html'">
+      <div class="psc-top"><span class="psc-name">新北市三重區非營利幼兒園</span></div>
+      <div class="psc-meta"><span class="type-tag tag-np">非營利</span><span class="psc-addr"><svg width="10" height="11" viewBox="0 0 10 11" fill="#7A6E66"><path d="M5 1C3.3 1 2 2.4 2 4.1C2 6.6 5 10 5 10C5 10 8 6.6 8 4.1C8 2.4 6.7 1 5 1Z"/></svg>新北市三重區重新路三段 456 號</span></div>
+      <div class="psc-foot"><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h8v8H2z"/><path d="M4 2V1M8 2V1M2 5h8"/></svg>(02) 2986-5678</span><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4.5"/><path d="M6 3.5V6l1.5 1.5"/></svg>核定 120 人</span></div>
+    </div>
+    <div class="psc" onclick="window.location.href='04-detail.html'">
+      <div class="psc-top"><span class="psc-name">快樂小天地幼兒園</span><div class="badge-wrap"><div class="penalty-badge">1</div></div></div>
+      <div class="psc-meta"><span class="type-tag tag-qp">準公共</span><span class="psc-addr"><svg width="10" height="11" viewBox="0 0 10 11" fill="#7A6E66"><path d="M5 1C3.3 1 2 2.4 2 4.1C2 6.6 5 10 5 10C5 10 8 6.6 8 4.1C8 2.4 6.7 1 5 1Z"/></svg>新北市板橋區文化路二段 102 號</span></div>
+      <div class="psc-foot"><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h8v8H2z"/><path d="M4 2V1M8 2V1M2 5h8"/></svg>(02) 2254-9012</span><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4.5"/><path d="M6 3.5V6l1.5 1.5"/></svg>核定 90 人</span></div>
+    </div>
+    <div class="psc" onclick="window.location.href='04-detail.html'">
+      <div class="psc-top"><span class="psc-name">新北市私立愛兒幼兒園</span></div>
+      <div class="psc-meta"><span class="type-tag tag-pri">私立</span><span class="psc-addr"><svg width="10" height="11" viewBox="0 0 10 11" fill="#7A6E66"><path d="M5 1C3.3 1 2 2.4 2 4.1C2 6.6 5 10 5 10C5 10 8 6.6 8 4.1C8 2.4 6.7 1 5 1Z"/></svg>新北市新莊區中正路 789 號</span></div>
+      <div class="psc-foot"><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h8v8H2z"/><path d="M4 2V1M8 2V1M2 5h8"/></svg>(02) 2201-3456</span><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4.5"/><path d="M6 3.5V6l1.5 1.5"/></svg>核定 60 人</span></div>
+    </div>
+    <div class="psc" onclick="window.location.href='04-detail.html'">
+      <div class="psc-top"><span class="psc-name">新北市立淡水幼兒園</span></div>
+      <div class="psc-meta"><span class="type-tag tag-pub">公立</span><span class="psc-addr"><svg width="10" height="11" viewBox="0 0 10 11" fill="#7A6E66"><path d="M5 1C3.3 1 2 2.4 2 4.1C2 6.6 5 10 5 10C5 10 8 6.6 8 4.1C8 2.4 6.7 1 5 1Z"/></svg>新北市淡水區中正路 56 號</span></div>
+      <div class="psc-foot"><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h8v8H2z"/><path d="M4 2V1M8 2V1M2 5h8"/></svg>(02) 2621-7890</span><span class="psc-info"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#7A6E66" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4.5"/><path d="M6 3.5V6l1.5 1.5"/></svg>核定 150 人</span></div>
+    </div>
+    <div style="height:16px"></div>
+  </div>
+
+  <div class="bnav">
+    <div class="ni" onclick="window.location.href='02-home.html'">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+      <span>首頁</span>
+    </div>
+    <div class="ni" onclick="window.location.href='05-map.html'">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+      <span>地圖</span>
+    </div>
+    <div class="ni" onclick="window.location.href='06-penalties.html'">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>裁罰專區</span>
+    </div>
+  </div>
+
+  <!-- ===== BOTTOM SHEET ===== -->
+  <div class="bs-overlay" id="bs-overlay" onclick="closeSheet()"></div>
+  <div class="bs" id="bs">
+    <div class="bs-handle" onclick="closeSheet()"></div>
+    <div class="bs-header">
+      <span class="bs-title">篩選條件</span>
+      <button class="bs-close" onclick="closeSheet()">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="16" y2="16"/><line x1="16" y1="4" x2="4" y2="16"/></svg>
+      </button>
+    </div>
+
+    <div class="bs-body">
+      <!-- 縣市 -->
+      <div class="bs-section">
+        <div class="bs-section-label">縣市</div>
+        <div class="city-grid" id="city-grid">
+          <div class="city-pill" data-city="台北市" data-districts="中正區,大同區,中山區,松山區,大安區,萬華區,信義區,士林區,北投區,內湖區,南港區,文山區" onclick="selectCity(this)">台北市</div>
+          <div class="city-pill sel" data-city="新北市" data-districts="板橋區,三重區,中和區,永和區,新莊區,新店區,土城區,樹林區,汐止區,淡水區,林口區,三峽區,鶯歌區,瑞芳區" onclick="selectCity(this)">新北市</div>
+          <div class="city-pill" data-city="桃園市" data-districts="桃園區,中壢區,八德區,蘆竹區,大溪區,龜山區,楊梅區,平鎮區" onclick="selectCity(this)">桃園市</div>
+          <div class="city-pill" data-city="台中市" data-districts="中區,東區,南區,西區,北區,西屯區,南屯區,北屯區,豐原區,大里區,太平區,清水區" onclick="selectCity(this)">台中市</div>
+          <div class="city-pill" data-city="台南市" data-districts="東區,西區,南區,北區,安平區,安南區,永康區,歸仁區,新化區,左鎮區" onclick="selectCity(this)">台南市</div>
+          <div class="city-pill" data-city="高雄市" data-districts="鹽埕區,鼓山區,左營區,楠梓區,三民區,新興區,前金區,苓雅區,前鎮區,小港區,鳳山區,林園區" onclick="selectCity(this)">高雄市</div>
+          <div class="city-pill" data-city="基隆市" data-districts="中正區,七堵區,暖暖區,仁愛區,中山區,安樂區,信義區" onclick="selectCity(this)">基隆市</div>
+          <div class="city-pill" data-city="新竹市" data-districts="東區,北區,香山區" onclick="selectCity(this)">新竹市</div>
+          <div class="city-pill" data-city="嘉義市" data-districts="東區,西區" onclick="selectCity(this)">嘉義市</div>
+          <div class="city-pill" data-city="宜蘭縣" data-districts="宜蘭市,羅東鎮,蘇澳鎮,頭城鎮,礁溪鄉" onclick="selectCity(this)">宜蘭縣</div>
+          <div class="city-pill" data-city="新竹縣" data-districts="竹北市,竹東鎮,新埔鎮,關西鎮,湖口鄉,新豐鄉" onclick="selectCity(this)">新竹縣</div>
+          <div class="city-pill" data-city="苗栗縣" data-districts="苗栗市,頭份市,竹南鎮,通霄鎮,卓蘭鎮" onclick="selectCity(this)">苗栗縣</div>
+          <div class="city-pill" data-city="彰化縣" data-districts="彰化市,員林市,鹿港鎮,和美鎮,北斗鎮" onclick="selectCity(this)">彰化縣</div>
+          <div class="city-pill" data-city="南投縣" data-districts="南投市,埔里鎮,草屯鎮,竹山鎮,集集鎮" onclick="selectCity(this)">南投縣</div>
+          <div class="city-pill" data-city="雲林縣" data-districts="斗六市,斗南鎮,虎尾鎮,西螺鎮,土庫鎮" onclick="selectCity(this)">雲林縣</div>
+          <div class="city-pill" data-city="屏東縣" data-districts="屏東市,潮州鎮,東港鎮,恆春鎮,萬丹鄉" onclick="selectCity(this)">屏東縣</div>
+        </div>
+        <!-- 行政區連動 -->
+        <div class="district-wrap show" id="district-wrap">
+          <div class="bs-section-label" style="margin-top:4px;margin-bottom:0">行政區</div>
+          <div class="district-scroll" id="district-scroll"></div>
+        </div>
+      </div>
+
+      <div class="bs-divider"></div>
+
+      <!-- 類型 -->
+      <div class="bs-section">
+        <div class="bs-section-label">園所類型（可多選）</div>
+        <div class="type-chips">
+          <div class="t-chip" style="--c:#2E9A5A;--bg:#EBF8EF" data-type="pub" onclick="toggleType(this)">
+            <div class="color-dot" style="background:#2E9A5A"></div>公立
+          </div>
+          <div class="t-chip" style="--c:#3570C4;--bg:#EBF1FC" data-type="np" onclick="toggleType(this)">
+            <div class="color-dot" style="background:#3570C4"></div>非營利
+          </div>
+          <div class="t-chip" style="--c:#C47020;--bg:#FEF2E6" data-type="qp" onclick="toggleType(this)">
+            <div class="color-dot" style="background:#C47020"></div>準公共
+          </div>
+          <div class="t-chip" style="--c:#7C57C4;--bg:#F3EDFB" data-type="pri" onclick="toggleType(this)">
+            <div class="color-dot" style="background:#7C57C4"></div>私立
+          </div>
+        </div>
+      </div>
+
+      <div class="bs-divider"></div>
+
+      <!-- 其他 -->
+      <div class="bs-section">
+        <div class="bs-section-label">其他條件</div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#D94040" stroke-width="1.8" stroke-linecap="round"><path d="M8 2l.9 2.8H14l-4.5 3.3 1.7 5.3L8 11.1l-3.2 2.3 1.7-5.3L2 4.8h5.1z"/></svg>
+              只看有裁罰紀錄
+            </div>
+            <span class="toggle-sub">篩選近 3 年曾受裁罰的園所</span>
+          </div>
+          <div class="ios-toggle" id="penalty-toggle" onclick="this.classList.toggle('on');updateCount()"></div>
+        </div>
+      </div>
+      <div style="height:8px"></div>
+    </div>
+
+    <div class="bs-footer">
+      <button class="btn-clear" onclick="clearAll()">清除全部</button>
+      <button class="btn-apply" onclick="applyFilter()">
+        套用篩選
+        <span class="apply-count" id="apply-count" style="display:none"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+var DISTRICTS = {
+  '新北市': ['板橋區','三重區','中和區','永和區','新莊區','新店區','土城區','樹林區','汐止區','淡水區','林口區','三峽區']
+};
+
+// draft state (inside sheet, not yet applied)
+var draft = {
+  city: '新北市',
+  districts: [],
+  types: [],
+  penaltyOnly: false
+};
+
+// applied state (shown in chips row)
+var applied = {
+  city: '新北市',
+  districts: [],
+  types: [],
+  penaltyOnly: false
+};
+
+function openSheet() {
+  // sync draft from applied
+  draft = JSON.parse(JSON.stringify(applied));
+  renderSheet();
+  document.getElementById('bs-overlay').classList.add('open');
+  document.getElementById('bs').classList.add('open');
+}
+function closeSheet() {
+  document.getElementById('bs-overlay').classList.remove('open');
+  document.getElementById('bs').classList.remove('open');
+}
+
+function renderSheet() {
+  // city pills
+  document.querySelectorAll('.city-pill').forEach(function(p) {
+    p.classList.toggle('sel', p.dataset.city === draft.city);
+  });
+  // districts
+  renderDistricts(draft.city);
+  // type chips
+  document.querySelectorAll('.t-chip').forEach(function(c) {
+    c.classList.toggle('sel', draft.types.indexOf(c.dataset.type) > -1);
+  });
+  // penalty toggle
+  document.getElementById('penalty-toggle').classList.toggle('on', draft.penaltyOnly);
+  updateCount();
+}
+
+function selectCity(el) {
+  draft.city = el.dataset.city;
+  draft.districts = [];
+  // cache districts from data attr
+  var ds = el.dataset.districts ? el.dataset.districts.split(',') : [];
+  DISTRICTS[draft.city] = ds;
+  document.querySelectorAll('.city-pill').forEach(function(p) {
+    p.classList.toggle('sel', p.dataset.city === draft.city);
+  });
+  renderDistricts(draft.city);
+  updateCount();
+}
+
+function renderDistricts(city) {
+  var wrap = document.getElementById('district-wrap');
+  var scroll = document.getElementById('district-scroll');
+  var ds = DISTRICTS[city] || [];
+  if (!ds.length) { wrap.classList.remove('show'); return; }
+  wrap.classList.add('show');
+  scroll.innerHTML = ds.map(function(d) {
+    var sel = draft.districts.indexOf(d) > -1 ? ' sel' : '';
+    return '<div class="dist-chip' + sel + '" onclick="toggleDistrict(this)">' + d + '</div>';
+  }).join('');
+}
+
+function toggleDistrict(el) {
+  var d = el.textContent.trim();
+  var i = draft.districts.indexOf(d);
+  if (i > -1) { draft.districts.splice(i, 1); el.classList.remove('sel'); }
+  else { draft.districts.push(d); el.classList.add('sel'); }
+  updateCount();
+}
+
+function toggleType(el) {
+  var t = el.dataset.type;
+  var i = draft.types.indexOf(t);
+  if (i > -1) { draft.types.splice(i, 1); el.classList.remove('sel'); }
+  else { draft.types.push(t); el.classList.add('sel'); }
+  updateCount();
+}
+
+function updateCount() {
+  draft.penaltyOnly = document.getElementById('penalty-toggle').classList.contains('on');
+  var n = 0;
+  if (draft.city) n++;
+  n += draft.districts.length;
+  n += draft.types.length;
+  if (draft.penaltyOnly) n++;
+  var el = document.getElementById('apply-count');
+  if (n > 0) { el.textContent = n; el.style.display = ''; }
+  else { el.style.display = 'none'; }
+}
+
+function clearAll() {
+  draft = { city:'', districts:[], types:[], penaltyOnly:false };
+  document.querySelectorAll('.city-pill').forEach(function(p){ p.classList.remove('sel'); });
+  document.getElementById('district-wrap').classList.remove('show');
+  document.getElementById('district-scroll').innerHTML = '';
+  document.querySelectorAll('.t-chip').forEach(function(c){ c.classList.remove('sel'); });
+  document.getElementById('penalty-toggle').classList.remove('on');
+  updateCount();
+}
+
+function applyFilter() {
+  applied = JSON.parse(JSON.stringify(draft));
+  syncChipsRow();
+  // update results count (simulate)
+  var base = 8600;
+  var n = base;
+  if (applied.city) n = Math.floor(n / 6);
+  if (applied.districts.length) n = Math.floor(n * (1 - applied.districts.length * 0.07));
+  if (applied.types.length) n = Math.floor(n * (applied.types.length / 4));
+  if (applied.penaltyOnly) n = Math.floor(n * 0.18);
+  if (n < 1) n = 1;
+  document.getElementById('results-bar').textContent = '共 ' + n.toLocaleString() + ' 間園所';
+  closeSheet();
+}
+
+function syncChipsRow() {
+  // city chip
+  var cityChip = document.getElementById('chip-city');
+  if (applied.city) {
+    var label = applied.city;
+    if (applied.districts.length === 1) label += ' · ' + applied.districts[0];
+    else if (applied.districts.length > 1) label += ' · ' + applied.districts.length + '個區';
+    document.getElementById('chip-city-text').textContent = label;
+    cityChip.classList.add('active');
+  } else {
+    document.getElementById('chip-city-text').textContent = '縣市';
+    cityChip.classList.remove('active');
+  }
+  // type chips
+  ['pub','np','qp','pri'].forEach(function(t) {
+    document.getElementById('chip-'+t).classList.toggle('active', applied.types.indexOf(t) > -1);
+  });
+  // penalty chip
+  document.getElementById('chip-penalty').classList.toggle('active', applied.penaltyOnly);
+  // filter btn badge
+  var btn = document.getElementById('filter-btn');
+  var total = (applied.city?1:0) + applied.districts.length + applied.types.length + (applied.penaltyOnly?1:0);
+  if (total > 0) {
+    btn.classList.add('has-filter');
+    // add or update count badge
+    var badge = btn.querySelector('.filter-count');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'filter-count';
+      btn.appendChild(badge);
+    }
+    badge.textContent = total;
+  } else {
+    btn.classList.remove('has-filter');
+    var b = btn.querySelector('.filter-count');
+    if (b) b.remove();
+  }
+}
+
+// chip row quick-access
+function chipAll() {
+  applied = { city:'', districts:[], types:[], penaltyOnly:false };
+  syncChipsRow();
+  document.getElementById('results-bar').textContent = '共 8,600 間園所';
+}
+function chipPenalty() {
+  applied.penaltyOnly = !applied.penaltyOnly;
+  syncChipsRow();
+  document.getElementById('results-bar').textContent = applied.penaltyOnly ? '共 1,511 間園所' : '共 847 間園所';
+}
+function chipType(t, el) {
+  var i = applied.types.indexOf(t);
+  if (i > -1) applied.types.splice(i, 1); else applied.types.push(t);
+  syncChipsRow();
+}
+
+// init: render district for default city
+DISTRICTS['新北市'] = ['板橋區','三重區','中和區','永和區','新莊區','新店區','土城區','樹林區','汐止區','淡水區','林口區','三峽區','鶯歌區','瑞芳區'];
+</script>
+</body>
+</html>

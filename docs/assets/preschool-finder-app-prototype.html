@@ -1,0 +1,146 @@
+
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幼兒園查詢 App — 設計原型</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{min-height:100%;background:#1A1714}
+body{
+  min-height:100vh;
+  background:radial-gradient(ellipse at 20% 20%,#2A2220 0%,#1A1714 60%);
+  font-family:-apple-system,'Noto Sans TC',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  color:#F5F0E8;
+  padding:0 0 60px;
+}
+.hero{padding:60px 40px 40px;max-width:1200px;margin:0 auto}
+.hero-eyebrow{font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#E8714A;margin-bottom:14px}
+.hero-title{font-size:44px;font-weight:800;line-height:1.15;margin-bottom:12px;background:linear-gradient(135deg,#F5F0E8 40%,#C8A888);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-sub{font-size:16px;color:#9A8F84;line-height:1.7;max-width:560px;margin-bottom:28px}
+.hero-tags{display:flex;gap:10px;flex-wrap:wrap}
+.htag{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:100px;padding:5px 14px;font-size:12px;color:#B8AFA6}
+.htag.accent{background:rgba(232,113,74,.15);border-color:rgba(232,113,74,.3);color:#E8714A}
+.nav-hint{font-size:12px;color:#6A6058;padding:0 40px;max-width:1200px;margin:0 auto 32px;display:flex;align-items:center;gap:8px}
+.nav-hint::before{content:'';display:block;width:24px;height:1px;background:#6A6058}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:40px;padding:0 40px;max-width:1200px;margin:0 auto}
+.phone-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+.phone-label{font-size:13px;color:#9A8F84;font-weight:500;letter-spacing:.04em;text-align:center}
+.phone-num{font-size:11px;color:#5A5048;font-weight:500;letter-spacing:.06em;text-transform:uppercase;text-align:center;margin-top:2px}
+.phone-frame{
+  position:relative;
+  width:270px;
+  height:584px;
+  background:#141210;
+  border-radius:42px;
+  border:2px solid #3A3632;
+  box-shadow:0 0 0 1px #0A0907,0 32px 80px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.05);
+  overflow:hidden;
+  flex-shrink:0;
+  transition:box-shadow .3s ease,border-color .3s ease;
+}
+.phone-wrap:hover .phone-frame{
+  border-color:#4A4440;
+  box-shadow:0 0 0 1px #1A1714,0 40px 100px rgba(0,0,0,.8),0 0 40px rgba(232,113,74,.1),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.phone-screen{position:absolute;inset:0;border-radius:40px;overflow:hidden;background:#FAF7F0}
+.phone-screen iframe{width:390px;height:844px;border:none;transform:scale(0.692);transform-origin:top left}
+.dynamic-island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:87px;height:26px;background:#141210;border-radius:14px;z-index:10;pointer-events:none}
+.home-indicator{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:93px;height:4px;background:rgba(255,255,255,.28);border-radius:2px;z-index:10;pointer-events:none}
+.legend{padding:48px 40px 0;max-width:1200px;margin:0 auto}
+.legend-title{font-size:13px;font-weight:600;color:#6A6058;letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px}
+.legend-grid{display:flex;gap:24px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:13px;color:#9A8F84}
+.legend-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="hero-eyebrow">iOS + Android · 跨平台原型</div>
+  <h1 class="hero-title">幼兒園查詢<br>App 設計原型</h1>
+  <p class="hero-sub">整合全台 8,600+ 幼兒園資料，一站查詢園所基本資訊、收費標準與裁罰紀錄。協助家長做出安心選擇。</p>
+  <div class="hero-tags">
+    <span class="htag accent">Human/Approachable 暖色系</span>
+    <span class="htag">6 個核心畫面</span>
+    <span class="htag">Flutter · Riverpod · Supabase</span>
+    <span class="htag">390 × 844 px</span>
+  </div>
+</div>
+<div class="nav-hint">點擊畫面可互動・畫面間導覽連結已啟用</div>
+<div class="grid">
+  <div class="phone-wrap">
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <iframe src="screens/01-onboarding.html" title="Onboarding" loading="lazy" scrolling="no"></iframe>
+      </div>
+      <div class="dynamic-island"></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div><div class="phone-label">Onboarding 引導頁</div><div class="phone-num">Screen 01</div></div>
+  </div>
+  <div class="phone-wrap">
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <iframe src="screens/02-home.html" title="首頁" loading="lazy" scrolling="no"></iframe>
+      </div>
+      <div class="dynamic-island"></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div><div class="phone-label">首頁</div><div class="phone-num">Screen 02</div></div>
+  </div>
+  <div class="phone-wrap">
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <iframe src="screens/03-search.html" title="搜尋頁" loading="lazy" scrolling="no"></iframe>
+      </div>
+      <div class="dynamic-island"></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div><div class="phone-label">搜尋頁</div><div class="phone-num">Screen 03</div></div>
+  </div>
+  <div class="phone-wrap">
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <iframe src="screens/04-detail.html" title="園所詳情" loading="lazy" scrolling="no"></iframe>
+      </div>
+      <div class="dynamic-island"></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div><div class="phone-label">園所詳情頁</div><div class="phone-num">Screen 04</div></div>
+  </div>
+  <div class="phone-wrap">
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <iframe src="screens/05-map.html" title="地圖頁" loading="lazy" scrolling="no"></iframe>
+      </div>
+      <div class="dynamic-island"></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div><div class="phone-label">地圖頁</div><div class="phone-num">Screen 05</div></div>
+  </div>
+  <div class="phone-wrap">
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <iframe src="screens/06-penalties.html" title="裁罰專區" loading="lazy" scrolling="no"></iframe>
+      </div>
+      <div class="dynamic-island"></div>
+      <div class="home-indicator"></div>
+    </div>
+    <div><div class="phone-label">裁罰專區</div><div class="phone-num">Screen 06</div></div>
+  </div>
+</div>
+<div class="legend">
+  <div class="legend-title">色彩語義</div>
+  <div class="legend-grid">
+    <div class="legend-item"><div class="legend-dot" style="background:#E8714A"></div>主色 — 導航 / 按鈕 / 品牌</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#D94040"></div>警示紅 — 裁罰紀錄專用</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3BAF6A"></div>公立幼兒園</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#4A82D9"></div>非營利幼兒園</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#E88830"></div>準公共幼兒園</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#9B72D9"></div>私立幼兒園</div>
+  </div>
+</div>
+</body>
+</html>

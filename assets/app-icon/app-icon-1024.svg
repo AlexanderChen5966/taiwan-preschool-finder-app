@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#FF8A5C"/>
+      <stop offset="100%" style="stop-color:#E8714A"/>
+    </linearGradient>
+    <linearGradient id="house-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#FFFFFF;stop-opacity:1"/>
+      <stop offset="100%" style="stop-color:#FFE8DC;stop-opacity:1"/>
+    </linearGradient>
+  </defs>
+  <!-- Background with rounded rect (iOS-style) -->
+  <rect width="1024" height="1024" rx="226" ry="226" fill="url(#bg)"/>
+  <!-- Subtle inner glow -->
+  <rect width="1024" height="1024" rx="226" ry="226" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="3"/>
+  <!-- House / school building -->
+  <!-- Roof -->
+  <polygon points="512,240 272,460 336,460 336,760 688,760 688,460 752,460" fill="url(#house-grad)"/>
+  <!-- Door -->
+  <rect x="448" y="600" width="128" height="160" rx="64" fill="rgba(232,113,74,0.6)"/>
+  <!-- Windows -->
+  <rect x="328" y="520" width="88" height="80" rx="12" fill="rgba(232,113,74,0.4)"/>
+  <rect x="608" y="520" width="88" height="80" rx="12" fill="rgba(232,113,74,0.4)"/>
+  <!-- Chimney / flag -->
+  <rect x="568" y="210" width="16" height="80" fill="rgba(255,255,255,0.9)"/>
+  <polygon points="584,210 584,252 626,230" fill="#FAF7F0"/>
+  <!-- Search magnifier -->
+  <circle cx="700" cy="720" r="84" fill="none" stroke="rgba(255,255,255,0.95)" stroke-width="36"/>
+  <line x1="764" y1="784" x2="816" y2="836" stroke="rgba(255,255,255,0.95)" stroke-width="36" stroke-linecap="round"/>
+</svg>

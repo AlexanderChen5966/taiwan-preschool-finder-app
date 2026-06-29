@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>幼兒園查詢 — Onboarding</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden;background:#FAF7F0;font-family:-apple-system,'Noto Sans TC',system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:#2D2419}
+.app{display:flex;flex-direction:column;height:844px}
+.status-bar{height:54px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 22px 10px;flex-shrink:0}
+.s-time{font-size:15px;font-weight:600}
+.s-icons{display:flex;gap:6px;align-items:center}
+.slides-wrap{flex:1;overflow:hidden;position:relative}
+.slides{display:flex;height:100%;transition:transform .42s cubic-bezier(.22,1,.36,1)}
+.slide{width:390px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 40px 16px;gap:28px}
+.slide-ring{width:176px;height:176px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.slide-title{font-size:24px;font-weight:700;color:#2D2419;text-align:center;line-height:1.4}
+.slide-desc{font-size:15px;color:#7A6E66;text-align:center;line-height:1.65;max-width:280px}
+.footer{height:110px;display:flex;align-items:center;justify-content:space-between;padding:0 28px 18px;flex-shrink:0}
+.btn-skip{background:none;border:none;font-size:15px;color:#7A6E66;cursor:pointer;padding:8px 4px;font-family:inherit;width:56px;text-align:left}
+.dots{display:flex;gap:8px;align-items:center}
+.dot{height:8px;border-radius:4px;background:#EDE8E1;transition:all .3s ease;cursor:pointer}
+.dot.active{background:#E8714A;width:24px}
+.dot:not(.active){width:8px}
+.btn-next{background:#E8714A;color:#fff;border:none;border-radius:100px;font-size:15px;font-weight:600;cursor:pointer;padding:11px 22px;font-family:inherit;min-width:88px;transition:background .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+.btn-next:active{background:#D4603A;transform:scale(.97)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="status-bar">
+    <span class="s-time">9:41</span>
+    <div class="s-icons">
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="#2D2419"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.5" y="4.5" width="3" height="7.5" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="#2D2419"><circle cx="8" cy="10.5" r="1.5"/><path d="M4.9 7.2C5.9 6.4 6.9 6 8 6s2.1.4 3.1 1.2l1.4-1.5C11.1 4.6 9.6 4 8 4S4.9 4.6 3.5 5.7z"/><path d="M2 4.3C3.8 2.8 5.8 2 8 2s4.2.8 6 2.3l1.4-1.5C13.3 1 10.8 0 8 0 5.2 0 2.7 1 .6 2.8z"/></svg>
+      <svg width="25" height="12" viewBox="0 0 25 12" fill="#2D2419"><rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="#2D2419" fill="none" stroke-width="1"/><rect x="22" y="3.5" width="2.5" height="5" rx="1.5"/><rect x="2" y="2" width="16" height="8" rx="2"/></svg>
+    </div>
+  </div>
+
+  <div class="slides-wrap">
+    <div class="slides" id="slides" style="width:1170px">
+
+      <!-- Slide 1: 搜尋附近 -->
+      <div class="slide">
+        <div class="slide-ring" style="background:#FEF2E6">
+          <svg width="96" height="96" viewBox="0 0 96 96" fill="none">
+            <circle cx="40" cy="40" r="24" stroke="#E88830" stroke-width="4"/>
+            <circle cx="40" cy="40" r="9" fill="#E88830" opacity=".25"/>
+            <circle cx="40" cy="40" r="5" fill="#E88830"/>
+            <line x1="58" y1="58" x2="76" y2="76" stroke="#E88830" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="64" cy="28" r="12" fill="#FFFFFF"/>
+            <path d="M59 28 L64 23 L69 28 M64 23 L64 33" stroke="#E8714A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2 class="slide-title">快速找到附近幼兒園</h2>
+        <p class="slide-desc">依縣市、地區搜尋，或開啟定位找你附近的園所，地圖上一目了然</p>
+      </div>
+
+      <!-- Slide 2: 裁罰查詢 -->
+      <div class="slide">
+        <div class="slide-ring" style="background:#EBF8EF">
+          <svg width="96" height="96" viewBox="0 0 96 96" fill="none">
+            <path d="M48 14 L72 26 V50 C72 65 60 75 48 79 C36 75 24 65 24 50 V26 Z" fill="#EBF8EF" stroke="#3BAF6A" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M35 48 L44 57 L62 37" stroke="#3BAF6A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h2 class="slide-title">收費與裁罰透明公開</h2>
+        <p class="slide-desc">查看各園所收費標準及政府裁罰紀錄，歷史紀錄永久備份，幫助做出安心選擇</p>
+      </div>
+
+      <!-- Slide 3: 離線可用 -->
+      <div class="slide">
+        <div class="slide-ring" style="background:#EBF1FC">
+          <svg width="96" height="96" viewBox="0 0 96 96" fill="none">
+            <path d="M72 55a16 16 0 0 0-14-22 20 20 0 1 0-18 30H72a12 12 0 0 0 0-24z" fill="#EBF1FC" stroke="#4A82D9" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M40 57 L48 49 L56 57" stroke="#4A82D9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="48" y1="49" x2="48" y2="67" stroke="#4A82D9" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2 class="slide-title">離線也能瀏覽</h2>
+        <p class="slide-desc">查詢過的園所資料自動存到裝置，沒有網路時也能隨時查看，資料 7 天自動更新</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <button class="btn-skip" id="btn-skip">跳過</button>
+    <div class="dots">
+      <span class="dot active" data-i="0"></span>
+      <span class="dot" data-i="1"></span>
+      <span class="dot" data-i="2"></span>
+    </div>
+    <button class="btn-next" id="btn-next">下一頁</button>
+  </div>
+</div>
+<script>
+var cur=0,total=2;
+var slidesEl=document.getElementById('slides');
+var btnNext=document.getElementById('btn-next');
+var btnSkip=document.getElementById('btn-skip');
+var dots=document.querySelectorAll('.dot');
+function go(i){
+  cur=Math.max(0,Math.min(total,i));
+  slidesEl.style.transform='translateX('+(-(390*cur))+'px)';
+  dots.forEach(function(d,j){d.classList.toggle('active',j===cur)});
+  if(cur===total){btnNext.textContent='開始使用';btnSkip.style.visibility='hidden';}
+  else{btnNext.textContent='下一頁';btnSkip.style.visibility='visible';}
+}
+btnNext.addEventListener('click',function(){if(cur<total)go(cur+1);else window.location.href='02-home.html';});
+btnSkip.addEventListener('click',function(){window.location.href='02-home.html';});
+dots.forEach(function(d){d.addEventListener('click',function(){go(parseInt(d.dataset.i));});});
+var sx=0;
+document.querySelector('.slides-wrap').addEventListener('touchstart',function(e){sx=e.touches[0].clientX;},{passive:true});
+document.querySelector('.slides-wrap').addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-sx;if(dx<-40&&cur<total)go(cur+1);if(dx>40&&cur>0)go(cur-1);},{passive:true});
+</script>
+</body>
+</html>
