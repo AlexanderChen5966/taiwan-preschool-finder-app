@@ -85,14 +85,14 @@ class _DetailAppBar extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(
-              Icons.edit_outlined,
-              size: 22,
-              color: AppTheme.primary,
-            ),
-          ),
+          // Padding(
+          //   padding: const EdgeInsets.all(10),
+          //   child: Icon(
+          //     Icons.edit_outlined,
+          //     size: 22,
+          //     color: AppTheme.primary,
+          //   ),
+          // ),
         ],
       ),
     );
