@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/datasources/remote/childcare_remote_datasource.dart';
 import '../data/repositories/childcare_repository_impl.dart';
 import '../domain/entities/childcare.dart';
+import '../domain/entities/childcare_penalty.dart';
 import '../domain/repositories/childcare_repository.dart';
 import 'preschool_providers.dart';
 
@@ -147,4 +148,31 @@ final childcareDetailProvider =
 final mapChildcaresProvider = FutureProvider<List<Childcare>>((ref) async {
   final repo = ref.watch(childcareRepoProvider);
   return repo.getAllForMap();
+});
+
+// ── 裁罰 ──────────────────────────────────────────────────
+
+// 首頁：最新托嬰裁罰 feed
+final latestChildcarePenaltiesProvider =
+    FutureProvider<List<ChildcarePenalty>>((ref) async {
+  final repo = ref.watch(childcareRepoProvider);
+  return repo.getLatestPenalties(limit: 20);
+});
+
+// 裁罰專區：分頁頁碼
+final childcarePenaltyListPageProvider = StateProvider<int>((ref) => 0);
+
+// 裁罰專區：當前頁資料（由頁面累積）
+final childcarePenaltyListProvider =
+    FutureProvider.autoDispose<List<ChildcarePenalty>>((ref) async {
+  final page = ref.watch(childcarePenaltyListPageProvider);
+  final repo = ref.watch(childcareRepoProvider);
+  return repo.getLatestPenalties(limit: 20, offset: page * 20);
+});
+
+// 中心詳情頁：該中心裁罰紀錄
+final childcarePenaltiesByCenterProvider = FutureProvider.autoDispose
+    .family<List<ChildcarePenalty>, String>((ref, centerId) async {
+  final repo = ref.watch(childcareRepoProvider);
+  return repo.getPenaltiesByCenterId(centerId);
 });

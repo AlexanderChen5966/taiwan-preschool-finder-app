@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/childcare.dart';
+import '../../domain/entities/childcare_penalty.dart';
 import '../../providers/childcare_providers.dart';
 import '../widgets/type_tag.dart';
 
@@ -38,7 +39,12 @@ class ChildcareDetailPage extends ConsumerWidget {
               ),
             );
           }
-          return _DetailBody(childcare: c);
+          return _DetailBody(
+            childcare: c,
+            penaltiesAsync: c.hasPenalty
+                ? ref.watch(childcarePenaltiesByCenterProvider(c.id))
+                : null,
+          );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -54,8 +60,9 @@ class ChildcareDetailPage extends ConsumerWidget {
 
 class _DetailBody extends StatelessWidget {
   final Childcare childcare;
+  final AsyncValue<List<ChildcarePenalty>>? penaltiesAsync;
 
-  const _DetailBody({required this.childcare});
+  const _DetailBody({required this.childcare, this.penaltiesAsync});
 
   @override
   Widget build(BuildContext context) {
@@ -224,14 +231,14 @@ class _DetailBody extends StatelessWidget {
     );
   }
 
-  // 裁罰區塊：目前托嬰中心裁罰資料尚未爬取；依 §107 顯示警語
+  // 裁罰區塊：有裁罰 → 列出 crc 紀錄明細；無 → 查無 + §107 警語
   Widget _buildPenaltyCard(Childcare c) {
     return _SectionCard(
       title: '裁罰紀錄',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (c.hasPenalty)
+          if (c.hasPenalty) ...[
             Text(
               '此機構有 ${c.penaltyCount} 筆公開裁罰紀錄',
               style: const TextStyle(
@@ -239,8 +246,32 @@ class _DetailBody extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: AppTheme.penaltyRed,
               ),
-            )
-          else
+            ),
+            const SizedBox(height: 10),
+            penaltiesAsync?.when(
+                  data: (list) => Column(
+                    children: [
+                      for (final p in list) _PenaltyItem(penalty: p),
+                    ],
+                  ),
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
+                  error: (e, _) => const Text(
+                    '裁罰明細載入失敗',
+                    style: TextStyle(
+                        fontSize: 12, color: AppTheme.textSecondary),
+                  ),
+                ) ??
+                const SizedBox.shrink(),
+          ] else
             const Row(
               children: [
                 Icon(Icons.check_circle_outline,
@@ -306,6 +337,87 @@ class _SectionCard extends StatelessWidget {
             const SizedBox(height: 12),
           ],
           child,
+        ],
+      ),
+    );
+  }
+}
+
+// 詳情頁裁罰明細項（日期 + 違法條文 + 事實摘要）
+class _PenaltyItem extends StatelessWidget {
+  final ChildcarePenalty penalty;
+
+  const _PenaltyItem({required this.penalty});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = penalty;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.penaltyCardBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.penaltyCardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.penaltyLightBg,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  p.penaltyDate.replaceAll('-', '.'),
+                  style: const TextStyle(
+                    color: AppTheme.penaltyRed,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if ((p.responsiblePerson ?? '').isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '負責人：${p.responsiblePerson}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppTheme.textSecondary),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (p.violationLaw.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              p.violationLaw.replaceAll('｜', '\n'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.5,
+                color: AppTheme.penaltyDescText,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          if ((p.description ?? '').isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              p.description!,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: AppTheme.textSecondary,
+              ),
+            ),
+          ],
         ],
       ),
     );

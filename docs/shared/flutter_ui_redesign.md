@@ -3200,5 +3200,11 @@ Container (白底圓角 16px 卡片，同 _SectionCard 規格)
 
 - [x] 托嬰中心進階篩選面板 `ChildcareFilterBottomSheet`（縣市 Grid + 行政區連動 + 機構類型 + 評鑑複選（優等/甲等/乙等，與 DB 值核對）+ 有空缺/準公共 Toggle；chips 列加縣市顯示；2026-07-03 完成，analyze 0 issues + web build 通過）
 - [ ] 托嬰詳情頁：同地址/同負責人換牌警示（規劃 §3.3）
-- [ ] 托嬰裁罰資料接入（待 crc 裁罰爬蟲完成後，裁罰專區/詳情頁/首頁 feed 接真資料）
+- [x] 托嬰裁罰資料接入（2026-07-03 完成）：
+  - 新增 `ChildcarePenalty` entity（`childcareId` 可 null、`isMatched`/`isUnregistered`）+ model（嵌入 `childcare_centers` join）+ datasource 兩方法 + repository + providers（feed 分頁/首頁最新/詳情頁 by center）
+  - 新增 `ChildcarePenaltyCard`：比對到 → 可點進 `/childcare/:id`；未比對 → 不可點 + 「⚠️ 未在立案名冊中」；未立案 → 紅色高亮「非法營運」標籤
+  - 裁罰專區托嬰模式：真資料 feed（無限捲動累積 + 下拉刷新）+ §107 警語常駐橫幅
+  - 首頁托嬰模式：最新 5 筆裁罰 feed（空資料時 fallback §107 說明卡）
+  - 托嬰詳情頁：`has_penalty` 時載入該中心裁罰明細（日期/違法條文/事實摘要/負責人）
+  - 資料層煙霧測試 `tool/childcare_penalty_smoke_test.dart` 通過（anon key + 嵌入 join）；analyze 0 issues + web build 通過
 - [ ] 首頁「找幼兒園/找托嬰中心」雙入口按鈕（規劃 §2.1，現以全域切換取代）

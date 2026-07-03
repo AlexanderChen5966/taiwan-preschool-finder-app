@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/entities/childcare_penalty.dart';
 import '../../domain/entities/penalty.dart';
 import '../../providers/app_mode_provider.dart';
+import '../../providers/childcare_providers.dart';
 import '../../providers/penalty_providers.dart';
+import '../widgets/childcare_penalty_card.dart';
 import '../widgets/svg_icon.dart';
 import 'penalty_filter.dart';
 import 'penalty_filter_bottom_sheet.dart';
@@ -120,7 +123,7 @@ class _PenaltyListPageState extends ConsumerState<PenaltyListPage> {
       body: SafeArea(
         bottom: false,
         child: isChildcare
-            ? const _ChildcarePenaltyEmptyState()
+            ? const _ChildcarePenaltyFeed()
             : Column(
                 children: [
                   _PenaltyHeader(filter: _filter, onFilter: _openFilter),
@@ -206,12 +209,73 @@ class _PenaltyListPageState extends ConsumerState<PenaltyListPage> {
 
 // ── 標題列 ────────────────────────────────────────────────
 
-// 托嬰中心模式：裁罰資料建置中（§107 揭露門檻說明）
-class _ChildcarePenaltyEmptyState extends StatelessWidget {
-  const _ChildcarePenaltyEmptyState();
+// 托嬰中心模式：裁罰 feed（crc 兒少法裁罰，含未比對到名冊的案件）
+class _ChildcarePenaltyFeed extends ConsumerStatefulWidget {
+  const _ChildcarePenaltyFeed();
+
+  @override
+  ConsumerState<_ChildcarePenaltyFeed> createState() =>
+      _ChildcarePenaltyFeedState();
+}
+
+class _ChildcarePenaltyFeedState extends ConsumerState<_ChildcarePenaltyFeed> {
+  final _scrollController = ScrollController();
+
+  List<ChildcarePenalty> _accumulated = [];
+  bool _hasMore = true;
+  bool _isLoadingMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) { return; }
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    final current = _scrollController.position.pixels;
+    if (maxScroll > 0 && current >= maxScroll - 300 && !_isLoadingMore && _hasMore) {
+      if (ref.read(childcarePenaltyListProvider).isLoading) { return; }
+      setState(() => _isLoadingMore = true);
+      ref.read(childcarePenaltyListPageProvider.notifier).state++;
+    }
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _accumulated = [];
+      _hasMore = true;
+      _isLoadingMore = false;
+    });
+    ref.read(childcarePenaltyListPageProvider.notifier).state = 0;
+    ref.invalidate(childcarePenaltyListProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<List<ChildcarePenalty>>>(childcarePenaltyListProvider,
+        (_, next) {
+      next.whenData((data) {
+        final page = ref.read(childcarePenaltyListPageProvider);
+        if (!mounted) { return; }
+        setState(() {
+          _accumulated = page == 0 ? data : [..._accumulated, ...data];
+          _hasMore = data.length >= 20;
+          _isLoadingMore = false;
+        });
+      });
+      if (next.hasError && mounted) setState(() => _isLoadingMore = false);
+    });
+
+    final penaltiesAsync = ref.watch(childcarePenaltyListProvider);
+
     return Column(
       children: [
         Container(
@@ -230,41 +294,74 @@ class _ChildcarePenaltyEmptyState extends StatelessWidget {
             ),
           ),
         ),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.hourglass_empty_outlined,
-                      size: 48, color: AppTheme.hintText),
-                  const SizedBox(height: 14),
-                  const Text(
-                    '托嬰中心裁罰資料建置中',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '依《兒少權法》§107，托嬰中心僅「停辦」等級處分才會公開揭露，'
-                    '一般違規不在此列。查無紀錄不代表安全，建議仍向地方社會局查證。',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.6,
-                      color: AppTheme.textSecondary.withValues(alpha: 0.9),
-                    ),
-                  ),
-                ],
-              ),
+        // §107 揭露門檻警語（常駐）
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppTheme.semiPublicBg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Text(
+            '依《兒少權法》§107，托嬰中心僅「停辦」等級處分才會公開揭露，'
+            '查無紀錄不代表安全，建議仍向地方社會局查證。',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.5,
+              color: AppTheme.semiPublicText,
             ),
           ),
         ),
+        Expanded(child: _buildFeedBody(penaltiesAsync)),
       ],
+    );
+  }
+
+  Widget _buildFeedBody(AsyncValue<List<ChildcarePenalty>> penaltiesAsync) {
+    if (penaltiesAsync.isLoading && _accumulated.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (penaltiesAsync.hasError && _accumulated.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.wifi_off_outlined, size: 48, color: Colors.grey),
+            const SizedBox(height: 12),
+            const Text('無法載入資料'),
+            TextButton(onPressed: _refresh, child: const Text('重試')),
+          ],
+        ),
+      );
+    }
+    if (_accumulated.isEmpty) {
+      return const Center(
+        child: Text('目前無公開裁罰紀錄',
+            style: TextStyle(color: AppTheme.textSecondary)),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: AppTheme.primary,
+      child: ListView.separated(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: _accumulated.length + (_isLoadingMore ? 1 : 0),
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (_, i) {
+          if (i == _accumulated.length) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(),
+              ),
+            );
+          }
+          return ChildcarePenaltyCard(penalty: _accumulated[i]);
+        },
+      ),
     );
   }
 }

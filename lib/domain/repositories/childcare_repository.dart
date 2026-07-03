@@ -1,4 +1,5 @@
 import '../entities/childcare.dart';
+import '../entities/childcare_penalty.dart';
 
 abstract class IChildcareRepository {
   Future<List<Childcare>> search({
@@ -16,4 +17,11 @@ abstract class IChildcareRepository {
   Future<Childcare?> getById(String id);
 
   Future<List<Childcare>> getAllForMap();
+
+  Future<List<ChildcarePenalty>> getLatestPenalties({
+    int limit = 20,
+    int offset = 0,
+  });
+
+  Future<List<ChildcarePenalty>> getPenaltiesByCenterId(String id);
 }

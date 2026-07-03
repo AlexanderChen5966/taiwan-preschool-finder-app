@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/app_mode_provider.dart';
+import '../../providers/childcare_providers.dart';
 import '../../providers/penalty_providers.dart';
+import '../widgets/childcare_penalty_card.dart';
 import '../widgets/penalty_card.dart';
 import '../widgets/svg_icon.dart';
 
@@ -12,14 +14,17 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final latestAsync = ref.watch(latestPenaltiesProvider);
     final isChildcare = ref.watch(appModeProvider) == AppMode.childcare;
+    final latestAsync = ref.watch(latestPenaltiesProvider);
+    final latestCcAsync = ref.watch(latestChildcarePenaltiesProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => ref.refresh(latestPenaltiesProvider.future),
+          onRefresh: () => isChildcare
+              ? ref.refresh(latestChildcarePenaltiesProvider.future)
+              : ref.refresh(latestPenaltiesProvider.future),
           color: AppTheme.primary,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -39,9 +44,38 @@ class HomePage extends ConsumerWidget {
                   onViewAll: () => context.go('/penalties'),
                 ),
               ),
-              // 托嬰中心裁罰依 §107 僅停辦等級公開，資料建置中
+              // 托嬰中心模式：crc 兒少法裁罰 feed（含未比對案件）
               if (isChildcare)
-                const SliverToBoxAdapter(child: _ChildcarePenaltyNotice())
+                latestCcAsync.when(
+                  data: (list) {
+                    final items = list.take(5).toList();
+                    if (items.isEmpty) {
+                      return const SliverToBoxAdapter(
+                          child: _ChildcarePenaltyNotice());
+                    }
+                    return SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      sliver: SliverList.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) =>
+                            ChildcarePenaltyCard(penalty: items[i], compact: true),
+                      ),
+                    );
+                  },
+                  loading: () => const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (e, _) => SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _ErrorState(
+                      message: e.toString(),
+                      onRetry: () =>
+                          ref.invalidate(latestChildcarePenaltiesProvider),
+                    ),
+                  ),
+                )
               else
                 latestAsync.when(
                   data: (list) {
@@ -107,7 +141,7 @@ class _ChildcarePenaltyNotice extends StatelessWidget {
               Icon(Icons.info_outline, size: 18, color: AppTheme.infoIconStroke),
               SizedBox(width: 6),
               Text(
-                '托嬰中心裁罰資料建置中',
+                '目前無公開裁罰紀錄',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,

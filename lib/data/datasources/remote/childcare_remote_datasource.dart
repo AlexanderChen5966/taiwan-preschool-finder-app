@@ -1,5 +1,6 @@
 import '../../../core/constants/api_constants.dart';
 import '../../models/childcare_model.dart';
+import '../../models/childcare_penalty_model.dart';
 import 'dio_client.dart';
 
 class ChildcareRemoteDataSource {
@@ -94,6 +95,43 @@ class ChildcareRemoteDataSource {
     );
     return (response.data as List)
         .map((e) => ChildcareModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static const String _penaltySelect =
+      '*,childcare_centers(id,name,city,area)';
+
+  /// 最新裁罰 feed（含未比對到名冊的裁罰；嵌入中心摘要）
+  Future<List<ChildcarePenaltyModel>> getLatestPenalties({
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final response = await _client.dio.get(
+      ApiConstants.childcarePenaltiesTable,
+      queryParameters: {
+        'select': _penaltySelect,
+        'order': 'penalty_date.desc',
+        'limit': limit,
+        'offset': offset,
+      },
+    );
+    return (response.data as List)
+        .map((e) => ChildcarePenaltyModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// 指定中心的裁罰紀錄（詳情頁用）
+  Future<List<ChildcarePenaltyModel>> getPenaltiesByCenterId(String id) async {
+    final response = await _client.dio.get(
+      ApiConstants.childcarePenaltiesTable,
+      queryParameters: {
+        'childcare_id': 'eq.$id',
+        'select': _penaltySelect,
+        'order': 'penalty_date.desc',
+      },
+    );
+    return (response.data as List)
+        .map((e) => ChildcarePenaltyModel.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 }
