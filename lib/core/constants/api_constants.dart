@@ -8,7 +8,9 @@ class ApiConstants {
   static const String preschoolsTable = 'preschools';
   static const String penaltiesTable = 'penalties';
   static const String feesTable = 'fees';
+  static const String childcareTable = 'childcare_centers';
   static const String nearbyRpc = 'rpc/nearby_preschools';
+  static const String nearbyChildcareRpc = 'rpc/nearby_childcares';
 
   static const String hivePreschoolBox = 'preschool_cache';
   static const int searchDebounceMs = 300;

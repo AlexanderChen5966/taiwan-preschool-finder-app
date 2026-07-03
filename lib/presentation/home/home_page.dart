@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../../providers/app_mode_provider.dart';
 import '../../providers/penalty_providers.dart';
 import '../widgets/penalty_card.dart';
 import '../widgets/svg_icon.dart';
@@ -12,6 +13,7 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final latestAsync = ref.watch(latestPenaltiesProvider);
+    final isChildcare = ref.watch(appModeProvider) == AppMode.childcare;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -23,10 +25,11 @@ class HomePage extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(
-                child: const _Header(),
+                child: _Header(isChildcare: isChildcare),
               ),
               SliverToBoxAdapter(
                 child: _SearchBar(
+                  hint: isChildcare ? '搜尋托嬰中心名稱…' : '搜尋園所名稱或地址…',
                   onTap: () => context.push('/search'),
                 ),
               ),
@@ -36,40 +39,44 @@ class HomePage extends ConsumerWidget {
                   onViewAll: () => context.go('/penalties'),
                 ),
               ),
-              latestAsync.when(
-                data: (list) {
-                  final items = list.take(5).toList();
-                  if (items.isEmpty) {
-                    return const SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Center(child: Text('目前無裁罰紀錄')),
-                    );
-                  }
-                  return SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                    sliver: SliverList.separated(
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, i) => PenaltyCard(
-                        penalty: items[i],
-                        showPreschoolName: true,
-                        compact: true,
+              // 托嬰中心裁罰依 §107 僅停辦等級公開，資料建置中
+              if (isChildcare)
+                const SliverToBoxAdapter(child: _ChildcarePenaltyNotice())
+              else
+                latestAsync.when(
+                  data: (list) {
+                    final items = list.take(5).toList();
+                    if (items.isEmpty) {
+                      return const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(child: Text('目前無裁罰紀錄')),
+                      );
+                    }
+                    return SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                      sliver: SliverList.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, i) => PenaltyCard(
+                          penalty: items[i],
+                          showPreschoolName: true,
+                          compact: true,
+                        ),
                       ),
+                    );
+                  },
+                  loading: () => const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (e, _) => SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _ErrorState(
+                      message: e.toString(),
+                      onRetry: () => ref.invalidate(latestPenaltiesProvider),
                     ),
-                  );
-                },
-                loading: () => const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (e, _) => SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _ErrorState(
-                    message: e.toString(),
-                    onRetry: () => ref.invalidate(latestPenaltiesProvider),
                   ),
                 ),
-              ),
               const SliverToBoxAdapter(child: SizedBox(height: 16)),
             ],
           ),
@@ -79,8 +86,51 @@ class HomePage extends ConsumerWidget {
   }
 }
 
+class _ChildcarePenaltyNotice extends StatelessWidget {
+  const _ChildcarePenaltyNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.info_outline, size: 18, color: AppTheme.infoIconStroke),
+              SizedBox(width: 6),
+              Text(
+                '托嬰中心裁罰資料建置中',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8),
+          Text(
+            '依《兒少權法》§107，托嬰中心僅「停辦」等級處分才會公開揭露，'
+            '一般違規不在此列，建議仍向地方社會局查證。',
+            style: TextStyle(fontSize: 12, color: AppTheme.hintText, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
-  const _Header();
+  final bool isChildcare;
+  const _Header({required this.isChildcare});
 
   @override
   Widget build(BuildContext context) {
@@ -105,21 +155,21 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '幼兒園查詢',
-                    style: TextStyle(
+                    isChildcare ? '托嬰中心查詢' : '幼兒園查詢',
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
                     ),
                   ),
-                  SizedBox(height: 1),
+                  const SizedBox(height: 1),
                   Text(
-                    '全台 8,600+ 園所資料',
-                    style: TextStyle(
+                    isChildcare ? '全台 1,900+ 托嬰中心資料' : '全台 8,600+ 園所資料',
+                    style: const TextStyle(
                       fontSize: 11,
                       color: Color(0xFF7A6E66),
                     ),
@@ -144,9 +194,10 @@ class _Header extends StatelessWidget {
 }
 
 class _SearchBar extends StatelessWidget {
+  final String hint;
   final VoidCallback onTap;
 
-  const _SearchBar({required this.onTap});
+  const _SearchBar({required this.hint, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -168,17 +219,17 @@ class _SearchBar extends StatelessWidget {
               ),
             ],
           ),
-          child: const Row(
+          child: Row(
             children: [
-              SvgIcon(
+              const SvgIcon(
                 'assets/icons/tab/search.svg',
                 size: 18,
                 color: Color(0xFFB8B0A8),
               ),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Text(
-                '搜尋園所名稱或地址…',
-                style: TextStyle(
+                hint,
+                style: const TextStyle(
                   color: Color(0xFFB8B0A8),
                   fontSize: 15,
                 ),

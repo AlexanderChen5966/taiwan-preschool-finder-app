@@ -6,10 +6,83 @@ import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/entities/childcare.dart';
 import '../../domain/entities/preschool.dart';
+import '../../providers/app_mode_provider.dart';
+import '../../providers/childcare_providers.dart';
 import '../../providers/preschool_providers.dart';
 import '../widgets/svg_icon.dart';
 import '../widgets/type_tag.dart';
+
+/// 地圖統一資料項：幼兒園與托嬰中心共用 Marker / 摘要卡片邏輯
+class _MapItem {
+  final String id;
+  final String name;
+  final String city;
+  final String district;
+  final String address;
+  final String? type;
+  final bool hasPenalty;
+  final int penaltyCount;
+  final double? latitude;
+  final double? longitude;
+  final bool isChildcare;
+  // 托嬰中心專屬
+  final int vacancy;
+  final int totalCapacity;
+  final String? evaluationResult;
+  final bool isQuasiPublic;
+
+  const _MapItem({
+    required this.id,
+    required this.name,
+    required this.city,
+    required this.district,
+    required this.address,
+    this.type,
+    required this.hasPenalty,
+    required this.penaltyCount,
+    this.latitude,
+    this.longitude,
+    required this.isChildcare,
+    this.vacancy = 0,
+    this.totalCapacity = 0,
+    this.evaluationResult,
+    this.isQuasiPublic = false,
+  });
+
+  factory _MapItem.fromPreschool(Preschool p) => _MapItem(
+        id: p.id,
+        name: p.name,
+        city: p.city,
+        district: p.district,
+        address: p.address,
+        type: p.type,
+        hasPenalty: p.hasPenalty,
+        penaltyCount: p.penaltyCount,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        isChildcare: false,
+      );
+
+  factory _MapItem.fromChildcare(Childcare c) => _MapItem(
+        id: c.id,
+        name: c.name,
+        city: c.city,
+        district: c.district,
+        address: c.address,
+        type: c.type,
+        hasPenalty: c.hasPenalty,
+        penaltyCount: c.penaltyCount,
+        latitude: c.latitude,
+        longitude: c.longitude,
+        isChildcare: true,
+        vacancy: c.vacancy,
+        totalCapacity: c.totalCapacity,
+        evaluationResult: c.evaluationResult,
+        isQuasiPublic: c.isQuasiPublic,
+      );
+}
 
 class MapPage extends ConsumerStatefulWidget {
   const MapPage({super.key});
@@ -20,20 +93,33 @@ class MapPage extends ConsumerStatefulWidget {
 
 class _MapPageState extends ConsumerState<MapPage> {
   final _mapController = MapController();
-  Preschool? _selected;
+  _MapItem? _selected;
   LatLng _center = const LatLng(23.6978, 120.9605);
   LatLng? _userLocation;
   final Set<String> _selectedTypes = {};
   bool _penaltyOnly = false;
+  bool _vacancyOnly = false; // 托嬰中心：只看有空缺
+  bool _quasiPublicOnly = false; // 托嬰中心：準公共
 
-  static const _allTypes = ['公立', '非營利', '準公共', '私立'];
+  static const _preschoolTypes = ['公立', '非營利', '準公共', '私立'];
+  static const _childcareTypes = ['公設民營', '社區公托', '私立'];
+
+  // 托嬰中心 Marker 色：有空缺綠、額滿灰
+  static const Color _vacancyGreen = Color(0xFF3BAF6A);
+  static const Color _fullGray = Color(0xFF9C948C);
 
   static (Color, Color) _typeChipColors(String type) {
     switch (type) {
-      case '公立':   return (AppTheme.publicSchoolBg, AppTheme.publicSchoolText);
-      case '非營利': return (AppTheme.nonprofitBg, AppTheme.nonprofitText);
-      case '準公共': return (AppTheme.semiPublicBg, AppTheme.semiPublicText);
-      default:       return (AppTheme.privateBg, AppTheme.privateText);
+      case '公立':
+      case '公設民營':
+        return (AppTheme.publicSchoolBg, AppTheme.publicSchoolText);
+      case '非營利':
+      case '社區公托':
+        return (AppTheme.nonprofitBg, AppTheme.nonprofitText);
+      case '準公共':
+        return (AppTheme.semiPublicBg, AppTheme.semiPublicText);
+      default:
+        return (AppTheme.privateBg, AppTheme.privateText);
     }
   }
 
@@ -109,18 +195,30 @@ class _MapPageState extends ConsumerState<MapPage> {
     } catch (_) {}
   }
 
-  List<Preschool> _applyFilter(List<Preschool> list) {
+  List<_MapItem> _applyFilter(List<_MapItem> list, bool isChildcare) {
     var result = list;
     if (_selectedTypes.isNotEmpty) {
-      result = result.where((p) => p.type != null && _selectedTypes.contains(p.type)).toList();
+      result = result.where((p) {
+        final t = p.type;
+        if (t == null) return false;
+        // 「社區公托」chip 對應完整類型「社區公共托育家園」
+        return _selectedTypes.contains(t) ||
+            (_selectedTypes.contains('社區公托') && t == '社區公共托育家園');
+      }).toList();
     }
     if (_penaltyOnly) {
       result = result.where((p) => p.hasPenalty).toList();
     }
+    if (isChildcare && _vacancyOnly) {
+      result = result.where((p) => p.vacancy > 0).toList();
+    }
+    if (isChildcare && _quasiPublicOnly) {
+      result = result.where((p) => p.isQuasiPublic).toList();
+    }
     return result;
   }
 
-  String? _distanceLabel(Preschool p) {
+  String? _distanceLabel(_MapItem p) {
     if (_userLocation == null || p.latitude == null || p.longitude == null) {
       return null;
     }
@@ -134,9 +232,34 @@ class _MapPageState extends ConsumerState<MapPage> {
     return '距離 ${(meters / 1000).toStringAsFixed(1)} 公里';
   }
 
+  void _resetFilters() {
+    _selectedTypes.clear();
+    _penaltyOnly = false;
+    _vacancyOnly = false;
+    _quasiPublicOnly = false;
+    _selected = null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final preschoolsAsync = ref.watch(mapPreschoolsProvider);
+    final mode = ref.watch(appModeProvider);
+    final isChildcare = mode == AppMode.childcare;
+
+    // 模式切換時清空選取與篩選
+    ref.listen<AppMode>(appModeProvider, (prev, next) {
+      if (prev == next) return;
+      if (!mounted) {
+        return;
+      }
+      setState(_resetFilters);
+    });
+
+    final itemsAsync = isChildcare
+        ? ref.watch(mapChildcaresProvider).whenData(
+            (list) => list.map(_MapItem.fromChildcare).toList())
+        : ref.watch(mapPreschoolsProvider).whenData(
+            (list) => list.map(_MapItem.fromPreschool).toList());
+
     final topPadding = MediaQuery.of(context).padding.top;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
@@ -144,7 +267,7 @@ class _MapPageState extends ConsumerState<MapPage> {
       body: Stack(
         children: [
           // 地圖（全螢幕）
-          preschoolsAsync.when(
+          itemsAsync.when(
             data: (list) => FlutterMap(
               mapController: _mapController,
               options: MapOptions(
@@ -157,7 +280,7 @@ class _MapPageState extends ConsumerState<MapPage> {
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.speckit.preschool_finder',
                 ),
-                MarkerLayer(markers: _buildMarkers(_applyFilter(list))),
+                MarkerLayer(markers: _buildMarkers(_applyFilter(list, isChildcare))),
               ],
             ),
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -167,10 +290,10 @@ class _MapPageState extends ConsumerState<MapPage> {
           Positioned(
             left: 16,
             bottom: bottomPadding + 16,
-            child: _buildLegend(),
+            child: isChildcare ? _buildChildcareLegend() : _buildPreschoolLegend(),
           ),
 
-          // [2] Filter chips — 每個 chip 個別套 BackdropFilter，列本身無背景
+          // Filter chips — 每個 chip 個別套 BackdropFilter，列本身無背景
           Positioned(
             top: topPadding,
             left: 0,
@@ -179,48 +302,9 @@ class _MapPageState extends ConsumerState<MapPage> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
-                children: [
-                  _buildFilterChip(
-                    label: '全部',
-                    selected: _selectedTypes.isEmpty && !_penaltyOnly,
-                    onTap: () => setState(() {
-                      _selectedTypes.clear();
-                      _penaltyOnly = false;
-                      _selected = null;
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                  ..._allTypes.map((type) {
-                    final selected = _selectedTypes.contains(type);
-                    final (activeBg, activeFg) = _typeChipColors(type);
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: _buildFilterChip(
-                        label: type,
-                        selected: selected,
-                        activeBg: activeBg,
-                        activeFg: activeFg,
-                        onTap: () => setState(() {
-                          selected
-                              ? _selectedTypes.remove(type)
-                              : _selectedTypes.add(type);
-                          _selected = null;
-                        }),
-                      ),
-                    );
-                  }),
-                  _buildFilterChip(
-                    label: '有裁罰',
-                    selected: _penaltyOnly,
-                    activeBg: AppTheme.penaltyRed,
-                    activeFg: Colors.white,
-                    prefixIcon: const _StarIcon(),
-                    onTap: () => setState(() {
-                      _penaltyOnly = !_penaltyOnly;
-                      _selected = null;
-                    }),
-                  ),
-                ],
+                children: isChildcare
+                    ? _buildChildcareChips()
+                    : _buildPreschoolChips(),
               ),
             ),
           ),
@@ -248,13 +332,115 @@ class _MapPageState extends ConsumerState<MapPage> {
 
           // 摘要卡片
           if (_selected != null) _buildInfoPanel(_selected!, bottomPadding),
-
         ],
       ),
     );
   }
 
-  // [2] 每個 chip 個別套 ClipRRect + BackdropFilter
+  List<Widget> _buildPreschoolChips() {
+    return [
+      _buildFilterChip(
+        label: '全部',
+        selected: _selectedTypes.isEmpty && !_penaltyOnly,
+        onTap: () => setState(_resetFilters),
+      ),
+      const SizedBox(width: 8),
+      ..._preschoolTypes.map((type) {
+        final selected = _selectedTypes.contains(type);
+        final (activeBg, activeFg) = _typeChipColors(type);
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: _buildFilterChip(
+            label: type,
+            selected: selected,
+            activeBg: activeBg,
+            activeFg: activeFg,
+            onTap: () => setState(() {
+              selected ? _selectedTypes.remove(type) : _selectedTypes.add(type);
+              _selected = null;
+            }),
+          ),
+        );
+      }),
+      _buildFilterChip(
+        label: '有裁罰',
+        selected: _penaltyOnly,
+        activeBg: AppTheme.penaltyRed,
+        activeFg: Colors.white,
+        prefixIcon: const _StarIcon(),
+        onTap: () => setState(() {
+          _penaltyOnly = !_penaltyOnly;
+          _selected = null;
+        }),
+      ),
+    ];
+  }
+
+  List<Widget> _buildChildcareChips() {
+    return [
+      _buildFilterChip(
+        label: '全部',
+        selected: _selectedTypes.isEmpty &&
+            !_penaltyOnly &&
+            !_vacancyOnly &&
+            !_quasiPublicOnly,
+        onTap: () => setState(_resetFilters),
+      ),
+      const SizedBox(width: 8),
+      _buildFilterChip(
+        label: '有空缺',
+        selected: _vacancyOnly,
+        activeBg: _vacancyGreen,
+        activeFg: Colors.white,
+        onTap: () => setState(() {
+          _vacancyOnly = !_vacancyOnly;
+          _selected = null;
+        }),
+      ),
+      const SizedBox(width: 8),
+      ..._childcareTypes.map((type) {
+        final selected = _selectedTypes.contains(type);
+        final (activeBg, activeFg) = _typeChipColors(type);
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: _buildFilterChip(
+            label: type,
+            selected: selected,
+            activeBg: activeBg,
+            activeFg: activeFg,
+            onTap: () => setState(() {
+              selected ? _selectedTypes.remove(type) : _selectedTypes.add(type);
+              _selected = null;
+            }),
+          ),
+        );
+      }),
+      _buildFilterChip(
+        label: '準公共',
+        selected: _quasiPublicOnly,
+        activeBg: AppTheme.semiPublicText,
+        activeFg: Colors.white,
+        onTap: () => setState(() {
+          _quasiPublicOnly = !_quasiPublicOnly;
+          _selected = null;
+        }),
+      ),
+      const SizedBox(width: 8),
+      _buildFilterChip(
+        label: '有裁罰',
+        selected: _penaltyOnly,
+        activeBg: AppTheme.penaltyRed,
+        activeFg: Colors.white,
+        prefixIcon: const _StarIcon(),
+        onTap: () => setState(() {
+          _penaltyOnly = !_penaltyOnly;
+          _selected = null;
+        }),
+      ),
+    ];
+  }
+
+  // 每個 chip 個別套 ClipRRect + BackdropFilter
   Widget _buildFilterChip({
     required String label,
     required bool selected,
@@ -313,7 +499,7 @@ class _MapPageState extends ConsumerState<MapPage> {
     );
   }
 
-  List<Marker> _buildMarkers(List<Preschool> list) {
+  List<Marker> _buildMarkers(List<_MapItem> list) {
     return list
         .where((p) => p.latitude != null && p.longitude != null)
         .map((p) {
@@ -324,19 +510,14 @@ class _MapPageState extends ConsumerState<MapPage> {
             height: isSelected ? 58 : 48,
             child: GestureDetector(
               onTap: () => setState(() => _selected = p),
-              child: _MarkerIcon(
-                type: p.type,
-                hasPenalty: p.hasPenalty,
-                penaltyCount: p.penaltyCount,
-                isSelected: isSelected,
-              ),
+              child: _MarkerIcon(item: p, isSelected: isSelected),
             ),
           );
         })
         .toList();
   }
 
-  Widget _buildInfoPanel(Preschool p, double bottomPadding) {
+  Widget _buildInfoPanel(_MapItem p, double bottomPadding) {
     final distLabel = _distanceLabel(p);
     return Positioned(
       left: 16,
@@ -441,8 +622,41 @@ class _MapPageState extends ConsumerState<MapPage> {
                       ),
                     ],
                   ),
+                  // 托嬰中心：空位數 + 評鑑等級
+                  if (p.isChildcare) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _InfoBadge(
+                          label: p.vacancy > 0 ? '剩餘空位 ${p.vacancy} 人' : '目前額滿',
+                          bg: p.vacancy > 0
+                              ? AppTheme.publicSchoolBg
+                              : AppTheme.inputBg,
+                          fg: p.vacancy > 0
+                              ? AppTheme.publicSchoolText
+                              : AppTheme.textSecondary,
+                        ),
+                        if (p.evaluationResult != null &&
+                            p.evaluationResult!.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          _InfoBadge(
+                            label: '評鑑 ${p.evaluationResult}',
+                            bg: AppTheme.nonprofitBg,
+                            fg: AppTheme.nonprofitText,
+                          ),
+                        ],
+                        if (p.isQuasiPublic) ...[
+                          const SizedBox(width: 8),
+                          const _InfoBadge(
+                            label: '準公共',
+                            bg: AppTheme.semiPublicBg,
+                            fg: AppTheme.semiPublicText,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 10),
-                  // [4] 分隔線
                   const Divider(height: 1, color: Color(0xFFF5F2EE)),
                   // Footer：距離 + CTA
                   Padding(
@@ -467,7 +681,9 @@ class _MapPageState extends ConsumerState<MapPage> {
                         const Spacer(),
                         GestureDetector(
                           onTap: () => context.push(
-                            '/preschool/${p.id}',
+                            p.isChildcare
+                                ? '/childcare/${p.id}'
+                                : '/preschool/${p.id}',
                             extra: {'name': p.name},
                           ),
                           child: Container(
@@ -500,26 +716,55 @@ class _MapPageState extends ConsumerState<MapPage> {
       ),
     );
   }
+
+  Widget _buildPreschoolLegend() {
+    return _LegendBox(
+      items: const [
+        _LegendItem(label: '公立', color: Color(0xFF3BAF6A)),
+        _LegendItem(label: '非營利', color: Color(0xFF4A82D9)),
+        _LegendItem(label: '準公共', color: Color(0xFFE88830)),
+        _LegendItem(label: '私立', color: Color(0xFF9B72D9)),
+        _LegendItem(label: '裁罰', color: AppTheme.penaltyRed, isPenalty: true),
+      ],
+    );
+  }
+
+  Widget _buildChildcareLegend() {
+    return _LegendBox(
+      items: const [
+        _LegendItem(label: '有空缺', color: _vacancyGreen),
+        _LegendItem(label: '額滿', color: _fullGray),
+        _LegendItem(label: '裁罰', color: AppTheme.penaltyRed, isPenalty: true),
+      ],
+    );
+  }
 }
 
-// [3] Marker — 類型語義色 + 裁罰 badge
+// Marker — 幼兒園依類型著色；托嬰中心依空缺著色（綠/灰）；裁罰紅 badge
 class _MarkerIcon extends StatelessWidget {
-  final String? type;
-  final bool hasPenalty;
-  final int penaltyCount;
+  final _MapItem item;
   final bool isSelected;
 
-  const _MarkerIcon({
-    this.type,
-    required this.hasPenalty,
-    required this.penaltyCount,
-    this.isSelected = false,
-  });
+  const _MarkerIcon({required this.item, this.isSelected = false});
 
   @override
   Widget build(BuildContext context) {
-    final asset = _MapMarkerAssets.assetForType(type);
-    final tint = _MapMarkerAssets.tintForType(type);
+    final String asset;
+    final Color? tint;
+    final Color glowColor;
+
+    if (item.isChildcare) {
+      asset = 'assets/icons/map/marker-public.svg';
+      tint = item.vacancy > 0
+          ? _MapPageState._vacancyGreen
+          : _MapPageState._fullGray;
+      glowColor = tint;
+    } else {
+      asset = _MapPageState._markerAsset(item.type);
+      tint = _MapPageState._markerTint(item.type);
+      glowColor = _MapPageState._markerLegendColor(item.type);
+    }
+
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.center,
@@ -530,7 +775,7 @@ class _MarkerIcon extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: _MapMarkerAssets.colorForType(type).withValues(alpha: 0.16),
+              color: glowColor.withValues(alpha: 0.16),
               shape: BoxShape.circle,
             ),
           ),
@@ -546,7 +791,7 @@ class _MarkerIcon extends StatelessWidget {
           ),
         ),
         // 裁罰 badge（右上角紅色數字）
-        if (hasPenalty)
+        if (item.hasPenalty)
           Positioned(
             top: -5,
             right: -5,
@@ -563,7 +808,7 @@ class _MarkerIcon extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  '$penaltyCount',
+                  '${item.penaltyCount}',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 8.5,
@@ -578,62 +823,68 @@ class _MarkerIcon extends StatelessWidget {
   }
 }
 
-class _MapMarkerAssets {
-  static Color colorForType(String? type) {
-    return _MapPageState._markerLegendColor(type);
-  }
+class _InfoBadge extends StatelessWidget {
+  final String label;
+  final Color bg;
+  final Color fg;
 
-  static String assetForType(String? type) {
-    return _MapPageState._markerAsset(type);
-  }
+  const _InfoBadge({required this.label, required this.bg, required this.fg});
 
-  static Color? tintForType(String? type) {
-    return _MapPageState._markerTint(type);
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
   }
 }
 
-Widget _buildLegend() {
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.96),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: AppTheme.border),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFF2D2419).withValues(alpha: 0.08),
-          blurRadius: 12,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          '圖例',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
+class _LegendBox extends StatelessWidget {
+  final List<_LegendItem> items;
+
+  const _LegendBox({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.border),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2D2419).withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          children: [
-            _LegendItem(label: '公立', color: const Color(0xFF3BAF6A)),
-            _LegendItem(label: '非營利', color: const Color(0xFF4A82D9)),
-            _LegendItem(label: '準公共', color: const Color(0xFFE88830)),
-            _LegendItem(label: '私立', color: const Color(0xFF9B72D9)),
-            _LegendItem(label: '裁罰', color: AppTheme.penaltyRed, isPenalty: true),
-          ],
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            '圖例',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 10, runSpacing: 8, children: items),
+        ],
+      ),
+    );
+  }
 }
 
 class _LegendItem extends StatelessWidget {

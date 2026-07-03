@@ -1,6 +1,6 @@
 # 幼兒園查詢 App — Supabase 設定紀錄
 
-> 版本：v1.2｜日期：2026-06-29｜狀態：進行中
+> 版本：v1.4｜日期：2026-07-03｜狀態：進行中
 
 ---
 
@@ -273,11 +273,13 @@ GRANT EXECUTE ON FUNCTION get_principal_penalty_summary TO anon, authenticated;
 
 ---
 
-## 托嬰中心整合（規劃中，尚未於 Supabase 建立）
+## 托嬰中心整合（✅ 2026-07-02 已於 Supabase 建立）
 
-> 2026-06-11 規劃。詳見「托嬰中心地圖整合與獨立資料庫架構設計規劃.md」。資料完全獨立於 preschools，未來可一鍵抽離成獨立 App。
+> 2026-06-11 規劃、2026-07-02 執行。詳見「托嬰中心地圖整合與獨立資料庫架構設計規劃.md」。資料完全獨立於 preschools，未來可一鍵抽離成獨立 App。
+>
+> **執行方式**：透過 Supabase MCP `apply_migration`（migration 名稱：`create_childcare_centers_and_penalties`）一次建立兩張表 + 索引 + RPC + RLS。已驗證兩表 RLS 皆啟用、各含 1 條 Public read 政策、`nearby_childcares` 3 參數函式建立成功。
 
-### 資料表 DDL（待執行）
+### 資料表 DDL（✅ 已執行）
 
 ```sql
 -- 托嬰中心基本資料
@@ -329,7 +331,9 @@ CREATE INDEX idx_childcare_penalties_center_id ON childcare_penalties(childcare_
 CREATE INDEX idx_childcare_penalties_date ON childcare_penalties(penalty_date DESC);
 ```
 
-### RLS + 權限（待執行）
+### RLS + 權限（✅ 已執行）
+
+> RLS 讀取政策於 `create_childcare_centers_and_penalties` migration 建立；service_role 的 GRANT 於 `grant_childcare_tables_to_service_role` migration 補上（2026-07-02），供爬蟲寫入。
 
 ```sql
 ALTER TABLE childcare_centers   ENABLE ROW LEVEL SECURITY;
@@ -342,7 +346,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON childcare_centers   TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON childcare_penalties TO service_role;
 ```
 
-### 附近托嬰中心 RPC（待執行）
+### 附近托嬰中心 RPC（✅ 已執行）
 
 ```sql
 CREATE OR REPLACE FUNCTION nearby_childcares(
@@ -439,7 +443,13 @@ GET /rest/v1/preschools
   - 詳細執行紀錄見 `preschool-finder-crawler/fee_crawl_progress.md`
 - [x] preschools-full 全量更新完成（691 頁，permit/website/principal/capacity 覆蓋率約 80%，evaluations 15,292 筆）（2026-06-11）
 - [x] 修正收費爬蟲「無收費連結」誤判：職場互助教保中心無收費連結改歸類 no_data（2026-06-11）
-- [ ] 托嬰中心整合：建立 childcare_centers / childcare_penalties 表 + RLS + nearby_childcares RPC（規劃完成，待執行）
+- [x] 托嬰中心整合：建立 childcare_centers / childcare_penalties 表 + 6 索引 + RLS（Public read）+ service_role GRANT + nearby_childcares RPC（2026-07-02，透過 MCP migration `create_childcare_centers_and_penalties` + `grant_childcare_tables_to_service_role`）
+- [x] 托嬰中心全台爬取完成：`childcares` 寫入 **1,925 筆**，21/22 縣市與網站筆數一致（桃園差 15 筆為網站自身計數異常，第 16 頁空頁已實證）；新北 379/臺北 302 筆以 townId 分區突破 300 筆查詢上限（2026-07-03）
+- [x] 托嬰中心 geocoding 完成：1,925/1,925 全數定位（Google Maps，失敗 0）；修正 9 筆離群錯點（含波羅的海極端錯點、臺北/淡水同名路錯區），台灣範圍外 0 筆（2026-07-03）
+- [x] 托嬰中心 type 修正：「公私協力」「公辦民營」歸公設民營（DB 修正 9 筆 + 爬蟲關鍵字更新）。最終分布：私立 1,418、公設民營 381、社區公共托育家園 126（2026-07-03）
+- [x] nearby_childcares RPC 實測通過（臺北車站 2km 查詢正常）（2026-07-03）
+- [x] 托嬰中心裁罰首爬完成：crc 兒少法裁罰專區 111 筆寫入 childcare_penalties（比對 13／未立案 14／未比對 84），13 間現役中心 has_penalty/penalty_count 已更新（2026-07-03）
+- [x] 托嬰中心表補授 anon / authenticated 讀取權限：`GRANT SELECT ON childcare_centers, childcare_penalties TO anon, authenticated` + `GRANT EXECUTE ON nearby_childcares`（2026-07-03，migration `grant_childcare_tables_to_anon`；Flutter 煙霧測試抓到 401，與 fees 2026-06-26 同類問題）
 - [x] 幼兒園優化 — 安全燈號：`preschools.safety_level varchar DEFAULT 'green' CHECK(green/yellow/red)` + `penalties.violation_category varchar` + 兩個索引（2026-06-29 執行完成）
 - [x] 幼兒園優化 — 負責人跨園警示：`get_principal_penalty_summary(principal_name, exclude_id)` RPC + `GRANT EXECUTE TO anon, authenticated`（2026-06-29 執行完成）
 - [x] 補回 service_role DELETE 權限：`GRANT DELETE ON preschools, penalties TO service_role`（2026-06-29，migrations/0001，原僅有 UPDATE）

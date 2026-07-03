@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/entities/penalty.dart';
+import '../../providers/app_mode_provider.dart';
 import '../../providers/penalty_providers.dart';
 import '../widgets/svg_icon.dart';
 import 'penalty_filter.dart';
@@ -112,22 +113,25 @@ class _PenaltyListPageState extends ConsumerState<PenaltyListPage> {
     });
 
     final penaltiesAsync = ref.watch(penaltyListProvider);
+    final isChildcare = ref.watch(appModeProvider) == AppMode.childcare;
 
     return Scaffold(
       backgroundColor: AppTheme.penaltyListBackground,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            _PenaltyHeader(filter: _filter, onFilter: _openFilter),
-            if (!_filter.isEmpty) _ActiveFilterChipsRow(
-              filter: _filter,
-              onRemove: _removeFilter,
-            ),
-            if (_accumulated.isNotEmpty) _StatsBar(list: _accumulated),
-            Expanded(child: _buildBody(penaltiesAsync)),
-          ],
-        ),
+        child: isChildcare
+            ? const _ChildcarePenaltyEmptyState()
+            : Column(
+                children: [
+                  _PenaltyHeader(filter: _filter, onFilter: _openFilter),
+                  if (!_filter.isEmpty) _ActiveFilterChipsRow(
+                    filter: _filter,
+                    onRemove: _removeFilter,
+                  ),
+                  if (_accumulated.isNotEmpty) _StatsBar(list: _accumulated),
+                  Expanded(child: _buildBody(penaltiesAsync)),
+                ],
+              ),
       ),
     );
   }
@@ -201,6 +205,69 @@ class _PenaltyListPageState extends ConsumerState<PenaltyListPage> {
 }
 
 // ── 標題列 ────────────────────────────────────────────────
+
+// 托嬰中心模式：裁罰資料建置中（§107 揭露門檻說明）
+class _ChildcarePenaltyEmptyState extends StatelessWidget {
+  const _ChildcarePenaltyEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(bottom: BorderSide(color: AppTheme.border)),
+          ),
+          child: const Text(
+            '裁罰專區',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.hourglass_empty_outlined,
+                      size: 48, color: AppTheme.hintText),
+                  const SizedBox(height: 14),
+                  const Text(
+                    '托嬰中心裁罰資料建置中',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '依《兒少權法》§107，托嬰中心僅「停辦」等級處分才會公開揭露，'
+                    '一般違規不在此列。查無紀錄不代表安全，建議仍向地方社會局查證。',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.6,
+                      color: AppTheme.textSecondary.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 class _PenaltyHeader extends StatelessWidget {
   final PenaltyFilter filter;

@@ -21,10 +21,32 @@ class PreschoolModel extends Preschool {
   });
 
   factory PreschoolModel.fromJson(Map<String, dynamic> json) {
+    final (lat, lng) = parseLocation(json['location']);
+
+    return PreschoolModel(
+      id: json['id'] as String,
+      code: json['code'] as String? ?? '',
+      name: json['name'] as String,
+      city: json['city'] as String? ?? '',
+      district: json['area'] as String? ?? '',
+      address: json['address'] as String? ?? '',
+      phone: json['phone'] as String?,
+      type: json['type'] as String?,
+      capacity: json['capacity'] as int?,
+      principal: json['principal'] as String?,
+      hasPenalty: json['has_penalty'] as bool? ?? false,
+      penaltyCount: json['penalty_count'] as int? ?? 0,
+      latitude: lat,
+      longitude: lng,
+    );
+  }
+
+  /// 解析 Supabase geography 欄位（GeoJSON 物件/字串、EWKB hex、WKT）為 (lat, lng)。
+  /// ChildcareModel 等其他 Model 亦共用此解析。
+  static (double?, double?) parseLocation(dynamic loc) {
     double? lat;
     double? lng;
 
-    final loc = json['location'];
     if (loc != null) {
       if (loc is Map) {
         // GeoJSON 物件：{"type":"Point","coordinates":[lng,lat]}
@@ -63,22 +85,7 @@ class PreschoolModel extends Preschool {
       }
     }
 
-    return PreschoolModel(
-      id: json['id'] as String,
-      code: json['code'] as String? ?? '',
-      name: json['name'] as String,
-      city: json['city'] as String? ?? '',
-      district: json['area'] as String? ?? '',
-      address: json['address'] as String? ?? '',
-      phone: json['phone'] as String?,
-      type: json['type'] as String?,
-      capacity: json['capacity'] as int?,
-      principal: json['principal'] as String?,
-      hasPenalty: json['has_penalty'] as bool? ?? false,
-      penaltyCount: json['penalty_count'] as int? ?? 0,
-      latitude: lat,
-      longitude: lng,
-    );
+    return (lat, lng);
   }
 
   Map<String, dynamic> toJson() => {

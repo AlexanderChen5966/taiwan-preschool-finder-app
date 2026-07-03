@@ -3,10 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/entities/childcare.dart';
 import '../../domain/entities/preschool.dart';
+import '../../providers/app_mode_provider.dart';
+import '../../providers/childcare_providers.dart';
 import '../../providers/preschool_providers.dart';
+import '../widgets/childcare_card.dart';
 import '../widgets/preschool_card.dart';
 import '../widgets/svg_icon.dart';
+import 'childcare_filter_bottom_sheet.dart';
 import 'filter_bottom_sheet.dart';
 
 class SearchPage extends ConsumerStatefulWidget {
@@ -22,10 +27,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   final _scrollController = ScrollController();
   Timer? _debounce;
 
-  // 累積分頁結果
+  // 累積分頁結果（依模式分開累積）
   List<Preschool> _accumulated = [];
+  List<Childcare> _accumulatedCc = [];
   bool _hasMore = true;
   bool _isLoadingMore = false;
+
+  // 托嬰中心評鑑等級選項
+  static const _ccEvaluations = ['優等', '甲等'];
+
+  bool get _isChildcare => ref.read(appModeProvider) == AppMode.childcare;
 
   @override
   void initState() {
@@ -53,21 +64,35 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   void _loadMore() {
     if (_isLoadingMore || !_hasMore) return;
-    if (ref.read(searchResultsProvider).isLoading) return;
-    setState(() => _isLoadingMore = true);
-    ref.read(searchNotifierProvider.notifier).nextPage();
+    if (_isChildcare) {
+      if (ref.read(childcareSearchResultsProvider).isLoading) return;
+      setState(() => _isLoadingMore = true);
+      ref.read(childcareSearchNotifierProvider.notifier).nextPage();
+    } else {
+      if (ref.read(searchResultsProvider).isLoading) return;
+      setState(() => _isLoadingMore = true);
+      ref.read(searchNotifierProvider.notifier).nextPage();
+    }
   }
 
   void _onKeywordChanged(String v) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref.read(searchNotifierProvider.notifier).setKeyword(v);
+      if (_isChildcare) {
+        ref.read(childcareSearchNotifierProvider.notifier).setKeyword(v);
+      } else {
+        ref.read(searchNotifierProvider.notifier).setKeyword(v);
+      }
     });
   }
 
   void _clearSearch() {
     _controller.clear();
-    ref.read(searchNotifierProvider.notifier).setKeyword('');
+    if (_isChildcare) {
+      ref.read(childcareSearchNotifierProvider.notifier).setKeyword('');
+    } else {
+      ref.read(searchNotifierProvider.notifier).setKeyword('');
+    }
   }
 
   Future<void> _openFilter() async {
@@ -89,6 +114,41 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     }
   }
 
+  Future<void> _openChildcareFilter() async {
+    final filter = ref.read(childcareSearchNotifierProvider);
+    final result = await ChildcareFilterBottomSheet.show(
+      context,
+      city: filter.city,
+      district: filter.district,
+      types: filter.types,
+      hasVacancy: filter.hasVacancy,
+      evaluations: filter.evaluations,
+      quasiPublicOnly: filter.quasiPublicOnly,
+    );
+    if (result != null) {
+      ref.read(childcareSearchNotifierProvider.notifier).applyFilter(
+            city: result.city,
+            district: result.district,
+            types: result.types,
+            hasVacancy: result.hasVacancy,
+            evaluations: result.evaluations,
+            quasiPublicOnly: result.quasiPublicOnly,
+          );
+    }
+  }
+
+  void _resetAccumulation() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _accumulated = [];
+      _accumulatedCc = [];
+      _hasMore = true;
+      _isLoadingMore = false;
+    });
+  }
+
   // 判斷篩選條件（非 page）是否變化
   bool _criteriaChanged(SearchFilter prev, SearchFilter next) {
     if (prev.keyword != next.keyword) return true;
@@ -102,19 +162,38 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     return false;
   }
 
+  bool _ccCriteriaChanged(ChildcareSearchFilter prev, ChildcareSearchFilter next) {
+    if (prev.keyword != next.keyword) return true;
+    if (prev.city != next.city) return true;
+    if (prev.district != next.district) return true;
+    if (prev.hasVacancy != next.hasVacancy) return true;
+    if (prev.quasiPublicOnly != next.quasiPublicOnly) return true;
+    if (prev.types.join(',') != next.types.join(',')) return true;
+    if (prev.evaluations.join(',') != next.evaluations.join(',')) return true;
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filter = ref.watch(searchNotifierProvider);
+    final mode = ref.watch(appModeProvider);
+    final isChildcare = mode == AppMode.childcare;
+
+    // 模式切換時清空累積結果與關鍵字
+    ref.listen<AppMode>(appModeProvider, (prev, next) {
+      if (prev == next) return;
+      _controller.clear();
+      _resetAccumulation();
+    });
 
     // 篩選條件變化時清空累積結果
     ref.listen<SearchFilter>(searchNotifierProvider, (prev, next) {
       if (prev == null || !_criteriaChanged(prev, next)) return;
-      if (!mounted) { return; }
-      setState(() {
-        _accumulated = [];
-        _hasMore = true;
-        _isLoadingMore = false;
-      });
+      _resetAccumulation();
+    });
+    ref.listen<ChildcareSearchFilter>(childcareSearchNotifierProvider,
+        (prev, next) {
+      if (prev == null || !_ccCriteriaChanged(prev, next)) return;
+      _resetAccumulation();
     });
 
     // 每頁結果到達時累積
@@ -132,8 +211,25 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         setState(() => _isLoadingMore = false);
       }
     });
+    ref.listen<AsyncValue<List<Childcare>>>(childcareSearchResultsProvider,
+        (_, next) {
+      next.whenData((data) {
+        final page = ref.read(childcareSearchNotifierProvider).page;
+        if (!mounted) { return; }
+        setState(() {
+          _accumulatedCc = page == 0 ? data : [..._accumulatedCc, ...data];
+          _hasMore = data.length >= 20;
+          _isLoadingMore = false;
+        });
+      });
+      if (next.hasError && mounted) {
+        setState(() => _isLoadingMore = false);
+      }
+    });
 
-    final resultsAsync = ref.watch(searchResultsProvider);
+    final activeFilterCount = isChildcare
+        ? ref.watch(childcareSearchNotifierProvider).activeFilterCount
+        : ref.watch(searchNotifierProvider).activeFilterCount;
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -141,17 +237,22 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         bottom: false,
         child: Column(
           children: [
-            _buildSearchHeader(filter.activeFilterCount),
-            _buildChipsRow(filter),
-            _buildResultsBar(),
-            Expanded(child: _buildResults(resultsAsync)),
+            _buildSearchHeader(activeFilterCount, isChildcare),
+            isChildcare ? _buildChildcareChipsRow() : _buildPreschoolChipsRow(),
+            _buildResultsBar(isChildcare),
+            Expanded(
+              child: isChildcare
+                  ? _buildChildcareResults(
+                      ref.watch(childcareSearchResultsProvider))
+                  : _buildResults(ref.watch(searchResultsProvider)),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSearchHeader(int activeCount) {
+  Widget _buildSearchHeader(int activeCount, bool isChildcare) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       decoration: BoxDecoration(
@@ -172,15 +273,18 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(child: _buildSearchInput()),
+          Expanded(child: _buildSearchInput(isChildcare)),
           const SizedBox(width: 8),
-          _FilterButton(count: activeCount, onTap: _openFilter),
+          _FilterButton(
+            count: activeCount,
+            onTap: isChildcare ? _openChildcareFilter : _openFilter,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSearchInput() {
+  Widget _buildSearchInput(bool isChildcare) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -204,7 +308,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 focusedBorder: InputBorder.none,
                 contentPadding: EdgeInsets.zero,
                 filled: false,
-                hintText: '搜尋園所名稱或地址',
+                hintText: isChildcare ? '搜尋托嬰中心名稱' : '搜尋園所名稱或地址',
                 hintStyle: TextStyle(
                   fontSize: 15,
                   color: AppTheme.textSecondary.withValues(alpha: 0.7),
@@ -230,7 +334,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  Widget _buildChipsRow(SearchFilter filter) {
+  Widget _buildPreschoolChipsRow() {
+    final filter = ref.watch(searchNotifierProvider);
     final chips = <Widget>[
       // 全部類型：清除 type/penalty 篩選，保留 city
       _Chip(
@@ -268,7 +373,61 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         ),
       ),
     ];
+    return _chipsContainer(chips);
+  }
 
+  Widget _buildChildcareChipsRow() {
+    final filter = ref.watch(childcareSearchNotifierProvider);
+    final notifier = ref.read(childcareSearchNotifierProvider.notifier);
+    final chips = <Widget>[
+      _Chip(
+        label: '全部類型',
+        leadingIcon: 'assets/icons/ui/filter.svg',
+        isActive: filter.types.isEmpty &&
+            !filter.hasVacancy &&
+            !filter.quasiPublicOnly &&
+            filter.evaluations.isEmpty,
+        onTap: notifier.reset,
+      ),
+      // 縣市 chip（有選縣市才顯示，點擊清除）
+      if (filter.city.isNotEmpty)
+        _Chip(
+          label: filter.district.isNotEmpty
+              ? '${filter.city}${filter.district}'
+              : filter.city,
+          leadingIcon: 'assets/icons/ui/location-pin.svg',
+          isActive: true,
+          onTap: () => notifier.setCity(''),
+        ),
+      _Chip(
+        label: '只看有空缺',
+        isActive: filter.hasVacancy,
+        onTap: notifier.toggleVacancy,
+      ),
+      ...[('公設民營', '公設民營'), ('社區公托', '社區公共托育家園'), ('私立', '私立')].map(
+        (t) => _Chip(
+          label: t.$1,
+          isActive: filter.types.contains(t.$2),
+          onTap: () => notifier.toggleType(t.$2),
+        ),
+      ),
+      _Chip(
+        label: '準公共',
+        isActive: filter.quasiPublicOnly,
+        onTap: notifier.toggleQuasiPublic,
+      ),
+      ..._ccEvaluations.map(
+        (level) => _Chip(
+          label: '評鑑$level',
+          isActive: filter.evaluations.contains(level),
+          onTap: () => notifier.toggleEvaluation(level),
+        ),
+      ),
+    ];
+    return _chipsContainer(chips);
+  }
+
+  Widget _chipsContainer(List<Widget> chips) {
     return Container(
       color: Colors.white,
       child: SingleChildScrollView(
@@ -286,11 +445,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  Widget _buildResultsBar() {
-    if (_accumulated.isEmpty) return const SizedBox.shrink();
-    final label = _hasMore
-        ? '共 ${_accumulated.length}+ 間園所'
-        : '共 ${_accumulated.length} 間園所';
+  Widget _buildResultsBar(bool isChildcare) {
+    final count = isChildcare ? _accumulatedCc.length : _accumulated.length;
+    if (count == 0) return const SizedBox.shrink();
+    final unit = isChildcare ? '間托嬰中心' : '間園所';
+    final label = _hasMore ? '共 $count+ $unit' : '共 $count $unit';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -340,6 +499,44 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           );
         }
         return PreschoolCard(preschool: _accumulated[i]);
+      },
+    );
+  }
+
+  Widget _buildChildcareResults(AsyncValue<List<Childcare>> resultsAsync) {
+    if (resultsAsync.isLoading && _accumulatedCc.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (resultsAsync.hasError && _accumulatedCc.isEmpty) {
+      return Center(
+        child: Text(
+          '載入失敗：${resultsAsync.error}',
+          style: const TextStyle(color: AppTheme.textSecondary),
+        ),
+      );
+    }
+    if (_accumulatedCc.isEmpty) {
+      return const Center(
+        child: Text(
+          '找不到符合的托嬰中心',
+          style: TextStyle(color: AppTheme.textSecondary, fontSize: 15),
+        ),
+      );
+    }
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.only(top: 4, bottom: 16),
+      itemCount: _accumulatedCc.length + (_isLoadingMore ? 1 : 0),
+      itemBuilder: (_, i) {
+        if (i == _accumulatedCc.length) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        return ChildcareCard(childcare: _accumulatedCc[i]);
       },
     );
   }

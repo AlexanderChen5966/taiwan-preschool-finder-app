@@ -3140,3 +3140,65 @@ Container (白底圓角 16px 卡片，同 _SectionCard 規格)
 - [x] 移除裁罰卡片「查看原始裁罰公文」按鈕（`detail_page.dart`）
 - [x] `launchUrl` import 保留（電話撥號仍使用）
 - [x] `flutter analyze` 0 warnings/errors（2026-06-29）
+
+---
+
+## Task 20：托嬰中心整合 — 全域模式切換（Phase 1）✅ 完成（2026-07-03）
+
+### 背景
+
+依「托嬰中心地圖整合與獨立資料庫架構設計規劃.md」§3，採**全域 Segmented Control** 切換幼兒園/托嬰中心模式（三個 bottom tab 不變）。DB（1,925 筆托嬰中心）與座標已於 2026-07-03 就緒。資料層與幼兒園完全獨立，未來可一鍵抽離成獨立 App。
+
+### 新增檔案
+
+| 檔案 | 內容 |
+|------|------|
+| `lib/domain/entities/childcare.dart` | 純 Dart Entity（空位/評鑑/準公共等欄位） |
+| `lib/domain/repositories/childcare_repository.dart` | `IChildcareRepository` 介面 |
+| `lib/data/models/childcare_model.dart` | fromJson（座標共用 `PreschoolModel.parseLocation`） |
+| `lib/data/datasources/remote/childcare_remote_datasource.dart` | PostgREST `childcare_centers`（search/getById/getAllForMap） |
+| `lib/data/repositories/childcare_repository_impl.dart` | Repository 實作 |
+| `lib/providers/app_mode_provider.dart` | `AppMode` enum + `appModeProvider`（StateProvider） |
+| `lib/providers/childcare_providers.dart` | 搜尋 filter/notifier + 詳情 + 地圖 providers |
+| `lib/presentation/detail/childcare_detail_page.dart` | 托嬰詳情頁（收托進度看板 + §107 警語） |
+| `lib/presentation/widgets/childcare_card.dart` | 搜尋結果卡片（空位綠字 + 評鑑藍字） |
+| `tool/childcare_smoke_test.dart` | 資料層煙霧測試（純 Dart，直連 Supabase 驗證） |
+
+### 修改檔案
+
+- `preschool_model.dart`：抽出公用 `parseLocation()`（`_ewkbDouble` 保留原處不動）
+- `api_constants.dart`：`childcareTable` / `nearbyChildcareRpc`
+- `app_shell.dart`：body 頂部全域 Segmented Control［幼兒園｜托嬰中心］+ `MediaQuery.removePadding` 防內頁重複留白
+- `map_page.dart`：`_MapItem` 統一 view-model；托嬰 Marker 依空缺著色（有空缺綠 `#3BAF6A`／額滿灰）、裁罰紅 badge；chips/圖例/摘要卡依模式切換；摘要卡顯示空位+評鑑+準公共
+- `search_page.dart`：雙模式（分開累積分頁）；托嬰 chips：只看有空缺／公設民營／社區公托／私立／準公共／評鑑優等/甲等
+- `home_page.dart`：標題/副標/搜尋提示依模式切換；托嬰模式裁罰 feed 顯示 §107 建置中卡片
+- `penalty_list_page.dart`：托嬰模式顯示 §107 空狀態頁
+- `type_tag.dart`：支援托嬰類型配色（公設民營綠/社區公托藍/私立紫），「社區公共托育家園」縮寫顯示「社區公托」
+- `app_router.dart`：新增 `/childcare/:id` 路由
+
+### Supabase 補充設定
+
+- `grant_childcare_tables_to_anon` migration：`GRANT SELECT TO anon, authenticated` + `GRANT EXECUTE ON nearby_childcares`（煙霧測試抓到 401，與 fees 2026-06-26 同類問題）
+
+### 驗收清單
+
+- [x] `Childcare` Entity 純 Dart，無 Flutter/fromJson 依賴
+- [x] `ChildcareModel.fromJson` 欄位映射（`area`→`district`、EWKB location）
+- [x] `appModeProvider` 全域切換，首頁/地圖/搜尋/裁罰全部跟隨
+- [x] AppShell Segmented Control（切換動畫 180ms）
+- [x] 地圖托嬰 Marker：有空缺綠/額滿灰/裁罰紅 badge；圖例同步切換
+- [x] 地圖篩選 chips（托嬰）：有空缺/公設民營/社區公托/私立/準公共/有裁罰
+- [x] 地圖摘要卡（托嬰）：剩餘空位+評鑑+準公共 badge，CTA → `/childcare/:id`
+- [x] 搜尋頁雙模式：條件/卡片/空狀態/分頁累積各自獨立，模式切換清空
+- [x] 托嬰詳情頁：收托進度條 + 大字空位 + 「收托人數自行回報」警語 + §107 裁罰警語 + 電話撥號
+- [x] 模式切換時地圖選取/篩選、搜尋累積結果正確重置
+- [x] 資料層煙霧測試通過（anon key 直連，EWKB 座標/欄位/篩選正確）
+- [x] `flutter build web` 編譯成功
+- [x] `flutter analyze` 0 issues（2026-07-03）
+
+### 待補（Phase 2）
+
+- [x] 托嬰中心進階篩選面板 `ChildcareFilterBottomSheet`（縣市 Grid + 行政區連動 + 機構類型 + 評鑑複選（優等/甲等/乙等，與 DB 值核對）+ 有空缺/準公共 Toggle；chips 列加縣市顯示；2026-07-03 完成，analyze 0 issues + web build 通過）
+- [ ] 托嬰詳情頁：同地址/同負責人換牌警示（規劃 §3.3）
+- [ ] 托嬰裁罰資料接入（待 crc 裁罰爬蟲完成後，裁罰專區/詳情頁/首頁 feed 接真資料）
+- [ ] 首頁「找幼兒園/找托嬰中心」雙入口按鈕（規劃 §2.1，現以全域切換取代）

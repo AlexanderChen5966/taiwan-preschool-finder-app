@@ -5,6 +5,7 @@ import '../presentation/search/search_page.dart';
 import '../presentation/map/map_page.dart';
 import '../presentation/penalties/penalty_list_page.dart';
 import '../presentation/detail/detail_page.dart';
+import '../presentation/detail/childcare_detail_page.dart';
 import '../presentation/onboarding/onboarding_page.dart';
 
 GoRouter buildRouter({required bool onboardingDone}) {
@@ -47,6 +48,13 @@ GoRouter buildRouter({required bool onboardingDone}) {
         builder: (context, state) => DetailPage(
           preschoolId: state.pathParameters['id']!,
           preschoolName: (state.extra as Map<String, dynamic>?)?['name'] as String?,
+        ),
+      ),
+      GoRoute(
+        path: '/childcare/:id',
+        builder: (context, state) => ChildcareDetailPage(
+          childcareId: state.pathParameters['id']!,
+          childcareName: (state.extra as Map<String, dynamic>?)?['name'] as String?,
         ),
       ),
     ],

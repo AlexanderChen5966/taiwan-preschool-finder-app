@@ -16,7 +16,7 @@ class TypeTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        type,
+        _displayLabel(type),
         style: TextStyle(
           color: fg,
           fontSize: 12,
@@ -26,10 +26,17 @@ class TypeTag extends StatelessWidget {
     );
   }
 
+  // 過長的托嬰中心類型縮寫顯示
+  String _displayLabel(String t) =>
+      t == '社區公共托育家園' ? '社區公托' : t;
+
   (Color, Color) _colors(String t) {
     if (t.contains('公立')) return (AppTheme.publicSchoolBg, AppTheme.publicSchoolText);
     if (t.contains('非營利')) return (AppTheme.nonprofitBg, AppTheme.nonprofitText);
     if (t.contains('準公共')) return (AppTheme.semiPublicBg, AppTheme.semiPublicText);
+    // 托嬰中心類型
+    if (t.contains('公設民營')) return (AppTheme.publicSchoolBg, AppTheme.publicSchoolText);
+    if (t.contains('社區公共')) return (AppTheme.nonprofitBg, AppTheme.nonprofitText);
     return (AppTheme.privateBg, AppTheme.privateText);
   }
 }
